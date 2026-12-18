@@ -22,9 +22,15 @@ def prepare(root, cache):
             return target
         rel = group.replace('.', '/') + f'/{artifact}/{version}/{name}'
         bases = (
-            ['https://dl.google.com/dl/android/maven2/', 'https://maven.google.com/']
+            [
+                'https://maven.aliyun.com/repository/google/',
+                'https://dl.google.com/dl/android/maven2/',
+                'https://maven.google.com/',
+            ]
             if group.startswith('androidx.')
             else [
+                'https://maven.aliyun.com/repository/public/',
+                'https://maven.aliyun.com/repository/central/',
                 'https://maven-central.storage-download.googleapis.com/maven2/',
                 'https://repo1.maven.org/maven2/',
                 'https://repo.maven.apache.org/maven2/',

@@ -103,3 +103,10 @@
 | 已知问题 | 车机 flavor 的 Activity 组件名为 `ink.pengfei.lvguo_mobile.car/ink.pengfei.lvguo_mobile.MainActivity`（applicationId 改名不改 namespace），测试脚本勿用 `.car/.MainActivity` |
 
 > 说明：root 真机上普通 `adb shell input tap` 受 INJECT_EVENTS 限制，用 `su -c 'input tap ...'`；`wm size/density` 需 `su -c`。未在真机上验证的项：PiP 完整播放流、分屏拖拽、真实车机硬件及华为智慧屏实机。
+
+### 5.1 TV APK 真机回归（2026-12-18）
+
+- TV APK 用新编译的 arm64（5.3MB）+ armv7（3.4MB）`liblvguo_core.so` 重打包（构建时 Media3 依赖走阿里云 Maven 镜像），安装到同一台 root Redmi（`ink.pengfei.lvguo`）。
+- 冷启进入 `StartupActivity → RootActivity` 成功（TotalTime 1620ms）；使用须知弹窗可用触控同意；登录提示弹窗默认项“暂不登录，直接看”经 D-pad 退出；TV 首页（左侧导航 + 热播横幅 + 推荐海报）加载正常。
+- D-pad 导航：`KEYCODE_DPAD_DOWN/RIGHT/CENTER` 可移动到左侧“榜单”并打开榜单页（显示 全部/漫剧/真人剧/AI剧 筛选与多榜单 Tab），logcat 无 FATAL/Exception。
+- 遗留：默认焦点首次居中确认的焦点态视觉需真遥控/模拟器再核；未测播放页完整播放与设置页诊断入口。
