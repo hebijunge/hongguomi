@@ -92,7 +92,7 @@ class _LvguoMobileAppState extends State<LvguoMobileApp> with WidgetsBindingObse
       builder: (context, _) {
         final s = AppState.instance;
         return MaterialApp(
-          title: '绿果',
+          title: '红果迷',
           debugShowCheckedModeBanner: false,
           theme: buildLvguoTheme(Brightness.light),
           darkTheme: buildLvguoTheme(Brightness.dark),
@@ -177,7 +177,7 @@ class _BootScreen extends StatelessWidget {
                 child: Image.asset('assets/images/logo.png', width: 76, height: 76),
               ),
               const SizedBox(height: 16),
-              Text('绿果', style: TextStyle(color: c.t1, fontSize: 22, fontWeight: FontWeight.w800)),
+              Text('红果迷', style: TextStyle(color: c.t1, fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               if (error == null)
                 const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))

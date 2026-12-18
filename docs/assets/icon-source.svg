@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="28%" cy="18%" r="98%">
+      <stop offset="0" stop-color="#FF9A66"/>
+      <stop offset="0.48" stop-color="#EF4B3C"/>
+      <stop offset="1" stop-color="#A80F2F"/>
+    </radialGradient>
+    <radialGradient id="fruit" cx="34%" cy="26%" r="88%">
+      <stop offset="0" stop-color="#FF7E4F"/>
+      <stop offset="0.5" stop-color="#F23B30"/>
+      <stop offset="1" stop-color="#AE112C"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5BE58A"/>
+      <stop offset="1" stop-color="#15803D"/>
+    </linearGradient>
+    <linearGradient id="leaf2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4ADE80"/>
+      <stop offset="1" stop-color="#166534"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+    <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+
+  <!-- fruit drop shadow -->
+  <ellipse cx="520" cy="600" rx="286" ry="268" fill="#D94A3C" opacity="0.16" filter="url(#soft)"/>
+
+  <!-- persimmon body -->
+  <path d="M512 288
+           C 676 288 796 404 796 574
+           C 796 750 676 872 512 872
+           C 348 872 228 750 228 574
+           C 228 404 348 288 512 288 Z"
+        fill="url(#fruit)"/>
+
+  <!-- top-left sheen -->
+  <ellipse cx="394" cy="430" rx="122" ry="64" fill="#FFFFFF" opacity="0.24"
+           transform="rotate(-30 394 430)" filter="url(#soft2)"/>
+  <circle cx="360" cy="398" r="20" fill="#FFFFFF" opacity="0.24" filter="url(#soft2)"/>
+
+  <!-- bottom rim light -->
+  <path d="M300 740 C 360 824 446 852 512 852 C 578 852 664 824 724 740"
+        fill="none" stroke="#7F0F24" stroke-opacity="0.28" stroke-width="22" stroke-linecap="round"
+        filter="url(#soft2)"/>
+
+  <!-- stem -->
+  <rect x="498" y="190" width="28" height="96" rx="14" fill="#7C4A2D"/>
+
+  <!-- calyx leaves -->
+  <path d="M512 322 C 466 258 410 238 352 250 C 386 296 436 322 500 332 Z" fill="url(#leaf)"/>
+  <path d="M512 322 C 558 258 614 238 672 250 C 638 296 588 322 524 332 Z" fill="url(#leaf2)"/>
+  <path d="M512 322 C 498 262 504 212 526 172 C 552 216 550 272 532 330 Z" fill="#16A34A"/>
+
+  <!-- play triangle -->
+  <path d="M446 462 C 446 446 462 438 476 446 L 634 542 C 648 550 648 570 634 578 L 476 674 C 462 682 446 674 446 658 Z"
+        fill="#FFFFFF"/>
+  <path d="M470 480 L 470 640" stroke="#FFE9E1" stroke-opacity="0.65" stroke-width="10" stroke-linecap="round"/>
+</svg>

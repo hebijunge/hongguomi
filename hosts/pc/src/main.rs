@@ -1,6 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-//! 绿果 PC 桌面极薄宿主入口。
+//! 红果迷 PC 桌面极薄宿主入口。
 //!
 //! 设计特点：
 //! 1. **不塞 Chromium**：不打包任何庞大浏览器内核，优先用系统原生应用模式或系统 WebView/浏览器打开统一 `web-ui/`（兼容 Win7 / WinXP 老旧系统回退）；
@@ -198,7 +198,7 @@ extern "C" fn native_play_callback(
         return write_out(out_buf, out_cap, &json!({ "ok": false, "error": "播放地址为空" }));
     }
 
-    let title = req["title"].as_str().unwrap_or("绿果视频").trim();
+    let title = req["title"].as_str().unwrap_or("红果迷视频").trim();
     let start_sec = req["startSec"].as_f64().unwrap_or(0.0);
     let gpu_accel = req["gpuAccel"].as_bool().unwrap_or(true);
     let super_res = req["superRes"].as_str().unwrap_or("off");
@@ -805,7 +805,7 @@ fn run_native_window(
     let open_proxy = event_loop.create_proxy();
     let ipc_proxy = event_loop.create_proxy();
     let main_win = match WindowBuilder::new()
-        .with_title("绿果PC")
+        .with_title("红果迷PC")
         .with_inner_size(LogicalSize::new(1280.0, 800.0))
         .with_min_inner_size(LogicalSize::new(960.0, 600.0))
         .with_decorations(false)
@@ -901,10 +901,10 @@ fn run_native_window(
             Event::UserEvent(PcEvent::OpenPlayer { url: play_url }) => {
                 if let Some((ref p_win, ref p_wv)) = player_slot {
                     let _ = p_wv.load_url(&play_url);
-                    p_win.set_title("绿果播放");
+                    p_win.set_title("红果迷播放");
                     p_win.set_focus();
                 } else if let Ok(p_win) = WindowBuilder::new()
-                    .with_title("绿果播放")
+                    .with_title("红果迷播放")
                     .with_inner_size(LogicalSize::new(1200.0, 760.0))
                     .with_min_inner_size(LogicalSize::new(800.0, 520.0))
                     .with_decorations(false)

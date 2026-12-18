@@ -1,0 +1,742 @@
+package com.hongguomi.ajun.tv.ui.page;
+
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.hongguomi.ajun.tv.App;
+import com.hongguomi.ajun.tv.img.ImageLoader;
+import com.hongguomi.ajun.tv.media.VideoCache;
+import com.hongguomi.ajun.tv.net.Session;
+import com.hongguomi.ajun.tv.store.Store;
+import com.hongguomi.ajun.tv.ui.IconView;
+import com.hongguomi.ajun.tv.ui.Page;
+import com.hongguomi.ajun.tv.ui.RootActivity;
+import com.hongguomi.ajun.tv.ui.Ui;
+import com.hongguomi.ajun.tv.ui.widget.DanmakuView;
+import com.hongguomi.ajun.tv.ui.widget.FocusScrollView;
+import com.hongguomi.ajun.tv.ui.widget.TvDialog;
+import com.hongguomi.ajun.tv.ui.widget.PinDialog;
+import com.hongguomi.ajun.tv.ui.widget.TimeDialog;
+import com.hongguomi.ajun.tv.care.RestMode;
+import com.hongguomi.ajun.tv.care.WatchCare;
+import com.hongguomi.ajun.tv.remote.RemoteAuth;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 设置（tvOS 双栏）：左侧分类，右侧该分类的设置项。
+ * - 焦点移到某个分类即切换右侧内容；右键进入设置项，左键回到分类；
+ * - 枚举类设置一律弹出二级选择框（不再「按一下变一次」），选完焦点回到原行；
+ * - 新增设置只需在 sections() 里加一行，分类会自然变长，不会把页面挤乱。
+ */
+public class SettingsPage extends Page {
+
+    private interface Value { String get(); }
+    private interface Action { void run(View row); }
+    private interface Bool { boolean get(); }
+    private static final class Item {
+        final String key, label; final Value value; final Action action; final boolean danger;
+        /** 可选：为 false 时条目置灰、不可聚焦。 */
+        final Bool enabled;
+        Item(String key, String label, Value value, Action action) { this(key, label, value, action, false, null); }
+        Item(String key, String label, Value value, Action action, boolean danger) { this(key, label, value, action, danger, null); }
+        Item(String key, String label, Value value, Action action, Bool enabled) { this(key, label, value, action, false, enabled); }
+        Item(String key, String label, Value value, Action action, boolean danger, Bool enabled) {
+            this.key = key; this.label = label; this.value = value; this.action = action; this.danger = danger; this.enabled = enabled;
+        }
+        boolean isEnabled() { return enabled == null || enabled.get(); }
+    }
+    private static final class Section {
+        final String key, title, note; final int icon; final List<Item> items = new ArrayList<>();
+        Section(String key, String title, int icon, String note) { this.key = key; this.title = title; this.icon = icon; this.note = note; }
+    }
+
+    private static final String[] ZOOM_LABELS = {"完整画幅", "2:3", "3:4"};
+    private static final String[] PORTRAIT_MODE_LABELS = {
+            "关闭（省电）", "完整画幅 + 氛围背景", "放大 2:3", "放大 2:3 + 氛围背景", "放大 3:4", "放大 3:4 + 氛围背景"
+    };
+    private static final String[] CLOCK_MODE_LABELS = {"关闭", "每 30 分钟报时", "每 60 分钟报时", "右上角常驻显示"};
+    private static final String[] RELATED_MODE_LABELS = {"默认折叠", "自动展开", "隐藏入口"};
+    private static final String[] QUALITIES = {"1080p", "720p", "540p", "480p", "360p"};
+    private static final String[] QUALITY_LABEL = {"1080P 超清", "720P 高清", "540P 标清", "480P 流畅", "360P 省流"};
+    private static final String[] THEME_LABEL = {"跟随系统", "浅色", "深色", "按时间段"};
+    private static final String[] RESUME_LABEL = {"询问", "直接继续", "不提示"};
+
+    private final List<Section> sections = new ArrayList<>();
+    private final List<LinearLayout> categoryViews = new ArrayList<>();
+    private LinearLayout rows, backRow;
+    private TextView sectionTitle, sectionNote;
+    private ScrollView rightScroll;
+    private int current = 0, navId;
+    private String cacheTotal = "正在统计…", cacheDetail = null;
+    private String lastRowKey;
+    private boolean rebuildingRows;
+
+    @Override protected View build() {
+        buildSections();
+        FrameLayout root = new FrameLayout(ctx);
+        LinearLayout panes = Ui.row(ctx);
+        root.addView(panes, new FrameLayout.LayoutParams(-1, -1));
+
+        // 左栏：分类
+        LinearLayout left = Ui.column(ctx);
+        Ui.padding(left, 16, 28, 12, 16);
+        // 设置是单独的整页：分类栏就是这一页的「导航」，和主界面左侧导航同一种底色
+        left.setBackgroundColor(Ui.SURFACE);
+        // 顶部「‹ 返回」按钮（常驻浅底，一眼能看出能按），下面是页面标题；遥控器返回键也一样回到「我的」
+        backRow = Ui.row(ctx);
+        backRow.setGravity(Gravity.CENTER_VERTICAL);
+        backRow.setFocusable(true);
+        backRow.setId(View.generateViewId());
+        if (android.os.Build.VERSION.SDK_INT >= 26) backRow.setDefaultFocusHighlightEnabled(false);
+        Ui.padding(backRow, 12, 0, 18, 0);
+        final IconView backIcon = new IconView(ctx, IconView.BACK, 18);
+        backRow.addView(backIcon, Ui.lp(Ui.dp(ctx, 18), Ui.dp(ctx, 18)));
+        final TextView backTitle = Ui.text(ctx, "返回", 16, Ui.TEXT, true);
+        LinearLayout.LayoutParams btl = Ui.lp(-2, -2); btl.leftMargin = Ui.dp(ctx, 6);
+        backRow.addView(backTitle, btl);
+        Runnable paintBack = () -> {
+            boolean f = backRow.isFocused();
+            backRow.setBackground(Ui.round(ctx, f ? Ui.FOCUS_FILL : Ui.FILL, 22));
+            backIcon.setColor(f ? Ui.ON_FOCUS : Ui.TEXT);
+            backTitle.setTextColor(f ? Ui.ON_FOCUS : Ui.TEXT);
+        };
+        paintBack.run();
+        backRow.setOnFocusChangeListener((v, f) -> paintBack.run());
+        backRow.setOnClickListener(v -> host.focusNav(RootActivity.TAB_MINE));
+        // 设置现在是左侧导航里的一个页面：不再需要「返回」按钮，左键直接回到导航
+        backRow.setVisibility(View.GONE);
+        backRow.setFocusable(false);
+        left.addView(backRow, Ui.lp(-2, Ui.dp(ctx, 44)));
+        // 页面标题「设置」不再显示：左侧导航已经点亮了「设置」
+        for (int i = 0; i < sections.size(); i++) {
+            final int idx = i;
+            Section sec = sections.get(i);
+            LinearLayout cat = Ui.row(ctx);
+            cat.setGravity(Gravity.CENTER_VERTICAL);
+            cat.setFocusable(true);
+            cat.setId(View.generateViewId());
+            Ui.padding(cat, 14, 0, 12, 0);
+            IconView ic = new IconView(ctx, sec.icon, 20);
+            cat.addView(ic, Ui.lp(Ui.dp(ctx, 20), Ui.dp(ctx, 20)));
+            TextView label = Ui.text(ctx, sec.title, 17, Ui.TEXT, false);
+            LinearLayout.LayoutParams ll = Ui.lp(0, -2, 1); ll.leftMargin = Ui.dp(ctx, 14);
+            cat.addView(label, ll);
+            cat.setOnFocusChangeListener((v, has) -> { if (has && current != idx && !rebuildingRows) show(idx); paintCategories(); });
+            cat.setOnKeyListener((v, code, e) -> {
+                if (e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_RIGHT) { focusFirstRow(); return true; }
+                if (e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT) { host.focusNav(RootActivity.TAB_MINE); return true; }
+                return false;
+            });
+            // 鼠标 / 触摸点击：直接切到这个分类（点击不会产生焦点，不能靠焦点切换）；遥控器确定键：进入右栏
+            cat.setOnClickListener(v -> {
+                if (current != idx) show(idx);
+                paintCategories();
+                if (!v.isInTouchMode()) focusFirstRow();
+            });
+            LinearLayout.LayoutParams cl = Ui.lp(-1, Ui.dp(ctx, 48)); cl.bottomMargin = Ui.dp(ctx, 4);
+            left.addView(cat, cl);
+            categoryViews.add(cat);
+        }
+        // 设置是单独的页面：分类栏收窄，不再用竖分割线
+        panes.addView(left, Ui.lp(Ui.dp(ctx, 156), -1));
+
+        // 右栏：设置项
+        rightScroll = new FocusScrollView(ctx);
+        rightScroll.setVerticalScrollBarEnabled(false);
+        rightScroll.setClipToPadding(false);
+        LinearLayout right = Ui.column(ctx);
+        Ui.padding(right, 36, 30, 48, 40);   // 右侧分类标题与左侧「设置」标题同一行
+        sectionTitle = Ui.text(ctx, "", 20, Ui.TEXT, true);
+        right.addView(sectionTitle, Ui.lp(-1, -2));
+        sectionNote = Ui.text(ctx, "", 13, Ui.TEXT_3, false);
+        LinearLayout.LayoutParams nl = Ui.lp(-1, -2); nl.topMargin = Ui.dp(ctx, 6);
+        right.addView(sectionNote, nl);
+        rows = Ui.column(ctx);
+        LinearLayout.LayoutParams rl = Ui.lp(-1, -2); rl.topMargin = Ui.dp(ctx, 18);
+        right.addView(rows, rl);
+        rightScroll.addView(right, new FrameLayout.LayoutParams(-1, -2));
+        panes.addView(rightScroll, Ui.lp(0, -1, 1));
+
+        // 焦点围栏：分类列表上下到头不跳走（之前从最后一项往下会跳到右栏、第一项往上跳回导航）
+        for (int i = 0; i < categoryViews.size(); i++) {
+            LinearLayout c = categoryViews.get(i);
+            c.setNextFocusUpId(i == 0 ? c.getId() : categoryViews.get(i - 1).getId());
+            c.setNextFocusDownId(i == categoryViews.size() - 1 ? c.getId() : categoryViews.get(i + 1).getId());
+        }
+        if (!categoryViews.isEmpty()) {
+            backRow.setNextFocusDownId(categoryViews.get(0).getId());
+            backRow.setNextFocusUpId(backRow.getId());
+            backRow.setNextFocusRightId(backRow.getId());
+        }
+        show(0);
+        return root;
+    }
+
+    // ------------------------------------------------------------ 内容
+
+    private void buildSections() {
+        sections.clear();
+
+        Section play = new Section("play", "播放", IconView.PLAY_CIRCLE, null);
+        play.items.add(new Item("resume", "启动续播", () -> RESUME_LABEL[resumeMode()], row ->
+                TvDialog.choose(host, "启动续播", null, RESUME_LABEL, resumeMode(), row, i -> {
+                    App.prefs().edit().putInt("resume_on_launch", i).apply(); refreshRows(); })));
+        play.items.add(new Item("quality", "默认画质", () -> QUALITY_LABEL[qualityIndex()], row ->
+                TvDialog.choose(host, "默认画质", null, QUALITY_LABEL, qualityIndex(), row, i -> {
+                    App.prefs().edit().putString("quality", QUALITIES[i]).apply(); refreshRows(); })));
+        play.items.add(new Item("autoplay", "自动连播", () -> App.prefs().getBoolean("autoplay_next", true) ? "开启" : "关闭", row ->
+                choiceOnOff(row, "自动连播", null, App.prefs().getBoolean("autoplay_next", true),
+                        on -> App.prefs().edit().putBoolean("autoplay_next", on).apply())));
+        play.items.add(new Item("ok_direct_pause", "确定键行为", () -> com.hongguomi.ajun.tv.PlaybackHostActivity.okDirectPause() ? "单击暂停" : "先显菜单", row ->
+                TvDialog.choose(host, "确定键行为", "控制栏隐藏时按遥控器 OK / 确定键的动作",
+                        new String[]{"先显示控制栏", "单击直接暂停并显示控制栏"},
+                        com.hongguomi.ajun.tv.PlaybackHostActivity.okDirectPause() ? 1 : 0, row, i -> {
+                            App.prefs().edit().putBoolean("ok_direct_pause", i == 1).apply();
+                            refreshRows();
+                        })));
+        play.items.add(new Item("speedlock", "保持倍速", () -> App.prefs().getBoolean("speed_lock", false) ? "开启" : "关闭", row ->
+                choiceOnOff(row, "保持倍速", "换集后沿用倍速", App.prefs().getBoolean("speed_lock", false),
+                        on -> App.prefs().edit().putBoolean("speed_lock", on).apply())));
+        play.items.add(new Item("player_mini_progress", "底部迷你进度条", () -> App.prefs().getBoolean("player_mini_progress", false) ? "开启" : "关闭", row ->
+                choiceOnOff(row, "底部迷你进度条", "在正式播放页隐藏控制栏时底部常驻细进度条", App.prefs().getBoolean("player_mini_progress", false),
+                        on -> App.prefs().edit().putBoolean("player_mini_progress", on).apply())));
+        // 竖屏视频增强：合并「体验进阶 / 放大裁切 / 氛围背景」为单一预设项，保留原 prefs 键兼容。
+        play.items.add(new Item("portrait_mode", "竖屏视频增强", SettingsPage::portraitModeSummary, row ->
+                TvDialog.choose(host, "竖屏视频增强", "开启放大画幅或氛围背景会改用 TextureView，略增性能开销",
+                        PORTRAIT_MODE_LABELS, portraitModeIndex(), row, i -> {
+                            applyPortraitMode(i);
+                            refreshRows();
+                        })));
+        sections.add(play);
+
+        Section danmaku = new Section("danmaku", "弹幕", IconView.DANMAKU, null);
+        danmaku.items.add(new Item("dm_on", "弹幕显示", () -> DanmakuView.enabled() ? "开启" : "关闭", row ->
+                choiceOnOff(row, "弹幕显示", null, DanmakuView.enabled(), on -> App.prefs().edit().putBoolean("dm_on", on).apply())));
+        danmaku.items.add(new Item("dm_merge", "重复合并", () -> DanmakuView.MERGE_LABELS[DanmakuView.mergeIndex()], row ->
+                TvDialog.choose(host, "重复弹幕合并", "把短时间内刷屏的相同弹幕合并为一条并显示 ×N",
+                        DanmakuView.MERGE_LABELS, DanmakuView.mergeIndex(), row, i -> {
+                            App.prefs().edit().putInt("dm_merge", i).apply();
+                            refreshRows();
+                        })));
+        danmaku.items.add(new Item("dm_density", "弹幕密度", () -> DanmakuView.DENSITY_LABELS[DanmakuView.densityIndex()], row ->
+                TvDialog.choose(host, "弹幕密度", null, DanmakuView.DENSITY_LABELS, DanmakuView.densityIndex(), row, i -> { App.prefs().edit().putInt("dm_density", i).apply(); refreshRows(); })));
+        danmaku.items.add(new Item("dm_area", "显示区域", () -> DanmakuView.AREA_LABELS[DanmakuView.areaIndex()], row ->
+                TvDialog.choose(host, "显示区域", null, DanmakuView.AREA_LABELS, DanmakuView.areaIndex(), row, i -> { DanmakuView.setAreaIndex(i); refreshRows(); })));
+        danmaku.items.add(new Item("dm_speed", "弹幕速度", () -> DanmakuView.SPEED_LABELS[DanmakuView.speedIndex()], row ->
+                TvDialog.choose(host, "弹幕速度", null, DanmakuView.SPEED_LABELS, DanmakuView.speedIndex(), row, i -> { App.prefs().edit().putInt("dm_speed", i).apply(); refreshRows(); })));
+        danmaku.items.add(new Item("dm_size", "弹幕字号", () -> DanmakuView.SIZE_LABELS[DanmakuView.sizeIndex()], row ->
+                TvDialog.choose(host, "弹幕字号", null, DanmakuView.SIZE_LABELS, DanmakuView.sizeIndex(), row, i -> { App.prefs().edit().putInt("dm_size", i).apply(); refreshRows(); })));
+        danmaku.items.add(new Item("dm_alpha", "弹幕透明", () -> DanmakuView.ALPHAS[DanmakuView.alphaIndex()] + "%", row -> {
+            String[] a = new String[DanmakuView.ALPHAS.length];
+            for (int i = 0; i < a.length; i++) a[i] = DanmakuView.ALPHAS[i] + "%";
+            TvDialog.choose(host, "弹幕透明度", null, a, DanmakuView.alphaIndex(), row, i -> { App.prefs().edit().putInt("dm_alpha", i).apply(); refreshRows(); });
+        }));
+        danmaku.items.add(new Item("dm_like_threshold", "点赞显示阈值", () -> DanmakuView.LIKE_THRESHOLD_LABELS[DanmakuView.likeThresholdIndex()], row ->
+                TvDialog.choose(host, "点赞显示阈值", "低于阈值的弹幕不显示点赞图标和数量",
+                        DanmakuView.LIKE_THRESHOLD_LABELS, DanmakuView.likeThresholdIndex(), row, i -> {
+                            App.prefs().edit().putInt("dm_like_threshold", i).apply();
+                            refreshRows();
+                        })));
+        sections.add(danmaku);
+
+        buildCareSections();
+
+        // 偏好（原「外观」）：主题选「按时间段」后接着选时间段（二级），不再单独占一行
+        Section look = new Section("look", "偏好", IconView.SLIDERS, null);
+        look.items.add(new Item("theme", "界面主题", () -> Ui.savedMode() == Ui.MODE_SCHEDULE ? "按时间段 · " + Ui.darkWindowLabel() : THEME_LABEL[Ui.savedMode()], row ->
+                TvDialog.choose(host, "界面主题", null, THEME_LABEL, Ui.savedMode(), row, i -> {
+                    if (i == Ui.MODE_SCHEDULE) { chooseWindow(row); return; }
+                    if (i == Ui.savedMode()) return;
+                    Ui.saveMode(i);
+                    host.applyThemeInPlace("theme");
+                })));
+
+        look.items.add(new Item("rail_labels", "导航文字", () -> com.hongguomi.ajun.tv.ui.RootActivity.railLabels() ? "显示" : "隐藏", row ->
+                TvDialog.choose(host, "导航文字", null, new String[]{"显示", "隐藏"}, com.hongguomi.ajun.tv.ui.RootActivity.railLabels() ? 0 : 1, row, i -> {
+                    App.prefs().edit().putBoolean("rail_labels", i == 0).apply();
+                    host.applyRailLabels();
+                    refreshRows();
+                })));
+        look.items.add(new Item("playback_focus_style", "选中样式", () -> com.hongguomi.ajun.tv.PlaybackHostActivity.playbackFocusOutline() ? "描边" : "填充", row ->
+                TvDialog.choose(host, "选中样式", "仅在播放页面生效，描边模式可减少焦点对画面的遮挡", new String[]{"填充", "描边"},
+                        com.hongguomi.ajun.tv.PlaybackHostActivity.playbackFocusOutline() ? 1 : 0, row, i -> {
+                            App.prefs().edit().putInt("playback_focus_style", i).apply();
+                            refreshRows();
+                        })));
+        final String[] cardLines = {"1 行", "2 行", "3 行"};
+        look.items.add(new Item("card_lines", "剧名行数", () -> cardLines[Ui.cardTitleLines - 1], row ->
+                TvDialog.choose(host, "剧名行数", "卡片标题最多显示几行", cardLines, Ui.cardTitleLines - 1, row, i -> {
+                    App.prefs().edit().putInt("card_title_lines", i + 1).apply();
+                    Ui.loadCardTitleLines(host);
+                    host.invalidateCardPages();
+                    refreshRows();
+                })));
+        look.items.add(new Item("season_badge", "封面季数角标",
+                () -> App.prefs().getBoolean("show_season_badge", false) ? "开启" : "关闭", row ->
+                choiceOnOff(row, "封面季数角标", "根据剧名识别季数，在所有封面卡片左下角显示阿拉伯数字",
+                        App.prefs().getBoolean("show_season_badge", false), on -> {
+                            App.prefs().edit().putBoolean("show_season_badge", on).apply();
+                            host.invalidateCardPages();
+                        })));
+        look.items.add(new Item("search_page", "搜索页键盘", () ->
+                        App.prefs().getInt("search_page", 0) == 1 ? "快搜键盘" : "系统键盘", row ->
+                TvDialog.choose(host, "搜索页键盘", "从首页进入搜索时使用哪种输入方式",
+                        new String[]{"系统键盘", "快搜键盘"}, App.prefs().getInt("search_page", 0), row, i -> {
+                            App.prefs().edit().putInt("search_page", i).apply();
+                            host.invalidateSearchPage();
+                            refreshRows();
+                        })));
+        look.items.add(new Item("detail_related", "详情同 IP 推荐", () -> RELATED_MODE_LABELS[relatedModeIndex()], row ->
+                TvDialog.choose(host, "详情同 IP 推荐", "控制详情页原著与同系列内容的显示方式",
+                        RELATED_MODE_LABELS, relatedModeIndex(), row, i -> {
+                            App.prefs().edit()
+                                    .putBoolean("detail_related_show", i != 2)
+                                    .putBoolean("detail_related_auto_expand", i == 1)
+                                    .apply();
+                            refreshRows();
+                        })));
+        sections.add(look);
+
+        // 数据：缓存、观看记录各一行，清理操作都在二级菜单里
+        Section storage = new Section("storage", "数据", IconView.STORAGE, null);
+        storage.items.add(new Item("cache", "缓存占用", () -> cacheTotal, row -> App.io().execute(() -> {
+            long v = VideoCache.usedBytes(App.ctx()), im = ImageLoader.diskBytes();
+            host.runOnUiThread(() -> com.hongguomi.ajun.tv.ui.widget.DetailPanel.show(host, new com.hongguomi.ajun.tv.ui.widget.DetailPanel.Spec()
+                    .icon(IconView.DOWNLOAD).title("缓存 " + mb(v + im)).subtitle("清理不影响收藏和观看记录")
+                    .fact("视频片段", mb(v)).fact("封面图片", mb(im)).fact("内存中的图片", ImageLoader.memoryCount() + " 张")
+                    .action("清理缓存", false, () -> App.io().execute(() -> {
+                        ImageLoader.clearDisk(); ImageLoader.clearMemory(); VideoCache.clear(App.ctx());
+                        host.runOnUiThread(() -> { host.toast("缓存已清理"); refreshCache(); });
+                    })), row));
+        })));
+        storage.items.add(new Item("records", "观看记录", () -> Store.history().size() + " 部", row -> {
+            List<Store.Item> h = Store.history();
+            com.hongguomi.ajun.tv.ui.widget.DetailPanel.Spec spec = new com.hongguomi.ajun.tv.ui.widget.DetailPanel.Spec()
+                    .icon(IconView.HISTORY).title("观看记录").subtitle("与手机红果 App 同步")
+                    .fact("看过的剧", h.size() + " 部");
+            if (!h.isEmpty()) spec.fact("最近在看", h.get(0).title == null ? "—" : h.get(0).title);
+            com.hongguomi.ajun.tv.ui.widget.DetailPanel.show(host, spec.action("清空观看记录", true, () ->
+                    TvDialog.confirm(host, "清空观看记录？", "将同步清空红果 App 的观看历史。", "清空", () -> { Store.clearHistory(); host.toast("正在同步删除记录"); refreshRows(); })), row);
+        }));
+        sections.add(storage);
+
+        Section about = new Section("about", "关于", IconView.INFO, "管理应用与 Core 更新");
+        String v = ""; try { v = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName; } catch (Exception ignored) {}
+        final String version = v.split("-")[0];
+        about.items.add(new Item("core_channel", "更新渠道", ink.pengfei.lvguo.core.CoreUpdateManager::modeLabel, row -> {
+            String[] labels = {"官方默认", "关闭自动更新"};
+            String[] modes = {"default", "disabled"};
+            int cur = "disabled".equals(ink.pengfei.lvguo.core.CoreUpdateManager.currentMode()) ? 1 : 0;
+            TvDialog.choose(host, "更新渠道", "控制应用与 Core 更新方式", labels, cur, row, idx ->
+                    ink.pengfei.lvguo.core.CoreUpdateManager.setChannel(host, modes[idx], "", this::refreshRows));
+        }));
+        about.items.add(new Item("update", "软件更新", com.hongguomi.ajun.tv.update.UpdateManager::statusLabel, row -> {
+            com.hongguomi.ajun.tv.update.UpdateManager.onItemClick(host);
+            row.postDelayed(this::refreshRows, 1500);
+        }));
+        about.items.add(new Item("core_update", "Core 更新", ink.pengfei.lvguo.core.CoreUpdateManager::statusLabel, row -> {
+            ink.pengfei.lvguo.core.CoreUpdateManager.onItemClick(host);
+            row.postDelayed(this::refreshRows, 1500);
+        }));
+        about.items.add(new Item("diagnostics", "设备诊断", () -> "网络 / 内存 / 性能 / 播放", row -> showDiagnostics(row)));
+        about.items.add(new Item("selfcheck", "接口自检", () -> "首页 / 搜索 / 播放 / 联想", row ->
+                com.hongguomi.ajun.tv.ui.CoreDiagnostics.showSelfCheck(host, row)));
+        about.items.add(new Item("core_diag", "播放诊断", () -> "Core 探测 / 解码器 / WebView", row ->
+                com.hongguomi.ajun.tv.ui.CoreDiagnostics.showPlaybackDiagnostics(host, row)));
+        about.items.add(new Item("pointer_probe", "输入事件探针", () ->
+                        com.hongguomi.ajun.tv.ui.PointerProbe.enabled() ? "开启" : "关闭", row ->
+                TvDialog.choose(host, "输入事件探针", "开启后指针/滚轮/按键事件写入 logcat（标签 LvguoPointerProbe），用于智慧屏遥控适配排查",
+                        new String[]{"关闭", "开启"}, com.hongguomi.ajun.tv.ui.PointerProbe.enabled() ? 1 : 0, row, i -> {
+                            com.hongguomi.ajun.tv.ui.PointerProbe.setEnabled(i == 1);
+                            if (i == 1) host.toast("已开启：adb logcat -s LvguoPointerProbe");
+                            refreshRows();
+                        })));
+        about.items.add(new Item("about", "关于软件", () -> version, row -> host.openList(new AboutPage())));
+        sections.add(about);
+    }
+
+    private void showDiagnostics(View anchor) {
+        host.toast("正在采集设备诊断信息…");
+        App.io().execute(() -> {
+            try {
+                org.json.JSONObject diag = com.hongguomi.ajun.tv.media.PlaybackDiagnostics.fullDiagnostics(true);
+                org.json.JSONObject net = diag.optJSONObject("network");
+                org.json.JSONObject mem = diag.optJSONObject("memory");
+                org.json.JSONObject perf = diag.optJSONObject("performance");
+                org.json.JSONObject pb = diag.optJSONObject("playback");
+                org.json.JSONObject up = net != null ? net.optJSONObject("upstream") : null;
+                org.json.JSONObject upd = net != null ? net.optJSONObject("update") : null;
+
+                String netVal = (net != null ? net.optString("type", "未知") : "未知") + " · 上游 "
+                        + (up != null && up.optBoolean("ok") ? up.optLong("ms") + "ms" : "超时/失败")
+                        + " · 更新 " + (upd != null && upd.optBoolean("ok") ? upd.optLong("ms") + "ms" : "失败");
+                String memVal = mem != null
+                        ? ("系统可用 " + mem.optLong("sysAvailMb") + "/" + mem.optLong("sysTotalMb") + " MB · 堆 "
+                                + mem.optLong("heapUsedMb") + "/" + mem.optLong("heapMaxMb") + " MB · 磁盘剩 "
+                                + mem.optLong("diskAvailMb") + " MB")
+                        : "—";
+                String perfVal = perf != null
+                        ? (perf.optString("model") + " · Android " + perf.optString("android") + " · "
+                                + perf.optInt("cpuCores") + "核 · " + perf.optString("abi") + " · "
+                                + perf.optString("screen", "-") + "@" + perf.optDouble("refreshHz", 60.0) + "Hz")
+                        : "—";
+                org.json.JSONArray decs = pb != null ? pb.optJSONArray("hevcDecoders") : null;
+                int hevcCnt = decs != null ? decs.length() : 0;
+                org.json.JSONArray evs = pb != null ? pb.optJSONArray("events") : null;
+                String lastEv = "暂无播放事件";
+                if (evs != null && evs.length() > 0) {
+                    org.json.JSONObject last = evs.optJSONObject(evs.length() - 1);
+                    if (last != null) lastEv = last.optString("stage") + ": " + last.optString("detail");
+                }
+                final String finalLastEv = lastEv;
+                String pbVal = "HEVC硬解 " + hevcCnt + " 个 · 上限 " + (pb != null ? pb.optInt("maximumQuality") : 0)
+                        + "p · Core " + (pb != null ? pb.optString("coreVersion", "") : "");
+
+                host.runOnUiThread(() -> {
+                    com.hongguomi.ajun.tv.ui.widget.DetailPanel.Spec spec = new com.hongguomi.ajun.tv.ui.widget.DetailPanel.Spec()
+                            .icon(IconView.INFO)
+                            .title("设备与播放诊断")
+                            .subtitle("覆盖网络、内存、性能与硬件解码能力")
+                            .fact("网络连通", netVal)
+                            .fact("局域网遥控", net != null && !net.optString("localService").isEmpty() ? net.optString("localService") : "未启用/待连接")
+                            .fact("内存与存储", memVal)
+                            .fact("设备与性能", perfVal)
+                            .fact("解码能力", pbVal)
+                            .fact("最近播放事件", finalLastEv)
+                            .action("重新诊断", false, () -> showDiagnostics(anchor));
+                    com.hongguomi.ajun.tv.ui.widget.DetailPanel.show(host, spec, anchor);
+                });
+            } catch (Exception e) {
+                host.runOnUiThread(() -> host.toast("诊断失败: " + e.getMessage()));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------ 观看时间 / 强制休息 / 遥控安全
+
+    private static final String REMOTE_NOTE = "同一网络内的手机可遥控电视并访问账号数据，公共网络下请设置密码。";
+
+    private static int indexOf(int[] options, int value, int fallback) {
+        for (int i = 0; i < options.length; i++) if (options[i] == value) return i;
+        return fallback;
+    }
+    /** 倒计时阶段和休息中不能改休息规则（防止用倒计时期间去关掉它）。 */
+    private boolean restLocked() {
+        if (!RestMode.locked()) return false;
+        host.toast("休息中，暂不可修改");
+        return true;
+    }
+    /** 改完休息规则后：如果现在已经落在休息时段内，立即进入休息。 */
+    private void afterRestChange() { refreshRows(); RestMode.enforce(host); }
+
+    private void buildCareSections() {
+        Section care = new Section("care", "护眼", IconView.MOON,
+                "久看提醒仅在播放时提示；休息时段内无法使用应用与手机遥控。");
+        care.items.add(new Item("care_clock", "播放页时间", () -> CLOCK_MODE_LABELS[clockModeIndex()], row ->
+                TvDialog.choose(host, "播放页时间", "控制正式播放页右上角的时间报时或常驻显示",
+                        CLOCK_MODE_LABELS, clockModeIndex(), row, i -> {
+                            applyClockMode(i);
+                            refreshRows();
+                        })));
+        care.items.add(new Item("care_remind", "久看提醒", () -> WatchCare.remindOn() ? "开启" : "关闭", row ->
+                choiceOnOff(row, "久看提醒", "连续观看每满 1 小时提示一次",
+                        WatchCare.remindOn(), on -> WatchCare.setRemindOn(on))));
+        care.items.add(new Item("rest_on", "强制休息", () -> RestMode.enabled() ? "开启" : "关闭", row -> {
+            if (restLocked()) return;
+            TvDialog.choose(host, "强制休息", null, new String[]{"开启", "关闭"}, RestMode.enabled() ? 0 : 1, row, i -> {
+                boolean on = i == 0;
+                if (on && !RestMode.enabled()
+                        && RestMode.inWindowNow(RestMode.startMinute(), RestMode.endMinute())) {
+                    TvDialog.confirm(host, "现在已在休息时段内", "开启后将立即进入强制休息，直到 " + RestMode.label(RestMode.endMinute()) + " 才能继续使用。", "开启",
+                            () -> { RestMode.setEnabled(true); afterRestChange(); });
+                    return;
+                }
+                RestMode.setEnabled(on);
+                afterRestChange();
+            });
+        }));
+        care.items.add(new Item("rest_range", "休息时段", () -> RestMode.rangeLabel(), row -> {
+            if (restLocked()) return;
+            com.hongguomi.ajun.tv.ui.widget.TimeRangeDialog.show(host, "休息时段", "结束早于开始则为次日", RestMode.startMinute(), RestMode.endMinute(), row,
+                    (start, end) -> { RestMode.setStart(start); RestMode.setEnd(end); afterRestChange(); });
+        }));
+        care.items.add(new Item("rest_warn", "提前预告", () -> RestMode.warnLabel(RestMode.warnSeconds()), row -> {
+            if (restLocked()) return;
+            String[] labels = new String[RestMode.WARN_OPTIONS.length];
+            for (int i = 0; i < labels.length; i++) labels[i] = RestMode.warnLabel(RestMode.WARN_OPTIONS[i]);
+            TvDialog.choose(host, "提前预告", "休息前提示，随后左上角显示秒数", labels,
+                    indexOf(RestMode.WARN_OPTIONS, RestMode.warnSeconds(), -1), row, i -> {
+                        RestMode.setWarn(RestMode.WARN_OPTIONS[i]); refreshRows(); });
+        }));
+        sections.add(care);
+
+        Section remote = new Section("remote", "遥控", IconView.LOCK, REMOTE_NOTE);
+        remote.items.add(new Item("remote_on", "手机遥控", () -> RemoteAuth.remoteOn() ? "开启" : "关闭", row ->
+                choiceOnOff(row, "手机遥控", "关闭后手机无法遥控这台电视", RemoteAuth.remoteOn(), on -> {
+                    RemoteAuth.setRemoteOn(on);
+                    if (!on) com.hongguomi.ajun.tv.remote.Pairing.dismiss();
+                })));
+        remote.items.add(new Item("remote_pwd", "遥控密码", () -> RemoteAuth.hasPassword() ? "已设置" : "未设置", row -> {
+            if (!RemoteAuth.hasPassword()) { askNewPin(row); return; }
+            TvDialog.choose(host, "遥控访问密码", "修改后手机需重新验证", new String[]{"修改密码", "清除密码"}, -1, row, i -> {
+                if (i == 0) askNewPin(row);
+                else TvDialog.confirm(host, "清除遥控访问密码？", "清除后，同一网络内的手机无需密码即可遥控。", "清除", () -> {
+                    RemoteAuth.clearPassword(); host.toast("已清除遥控访问密码"); refreshRows(); });
+            });
+        }));
+        remote.items.add(new Item("phone", "连接手机", () -> "扫码连接", row -> {
+            if (!RemoteAuth.remoteOn()) { host.toast("手机遥控已关闭，请先开启"); return; }
+            com.hongguomi.ajun.tv.remote.Pairing.show(host);
+        }));
+        sections.add(remote);
+    }
+
+    /** 设置 / 修改遥控密码：输入两次一致才保存；保存后旧授权全部失效。 */
+    private void askNewPin(View row) {
+        String hint = RemoteAuth.MIN_LEN + "~" + RemoteAuth.MAX_LEN + " 位数字，手机首次连接时输入";
+        PinDialog.show(host, "设置遥控访问密码", hint, RemoteAuth.MIN_LEN, RemoteAuth.MAX_LEN, row, first ->
+                PinDialog.show(host, "再输入一次", "确认刚才的密码", RemoteAuth.MIN_LEN, RemoteAuth.MAX_LEN, row, second -> {
+                    if (!first.equals(second)) { host.toast("两次输入不一致"); return; }
+                    RemoteAuth.setPassword(first);
+                    host.toast("密码已设置，手机需重新验证");
+                    refreshRows();
+                }));
+    }
+
+    /** 主题 →「按时间段」：依次设定深色开始、结束时间（任意时分），设好即生效。 */
+    private void chooseWindow(View row) {
+        TimeDialog.show(host, "深色开始时间", "从这个时间开始使用深色", Ui.darkStart(), row, start ->
+                TimeDialog.show(host, "深色结束时间", "早于开始时间即表示到第二天", Ui.darkEnd(), row, end -> {
+                    if (start == end) { host.toast("开始和结束时间不能相同"); return; }
+                    Ui.saveDarkWindow(start, end);
+                    Ui.saveMode(Ui.MODE_SCHEDULE);
+                    host.applyThemeInPlace("theme");
+                }));
+    }
+
+    private interface OnOff { void set(boolean on); }
+    private void choiceOnOff(View row, String title, String hint, boolean on, OnOff apply) {
+        TvDialog.choose(host, title, hint, new String[]{"开启", "关闭"}, on ? 0 : 1, row, i -> { apply.set(i == 0); refreshRows(); });
+    }
+
+    private static boolean advanced() { return App.prefs().getBoolean("portrait_advanced", false); }
+    private static int zoomIndex() { return Math.max(0, Math.min(2, App.prefs().getInt("portrait_zoom", 0))); }
+    private static int portraitModeIndex() {
+        if (!advanced()) return 0;
+        int z = zoomIndex();
+        boolean bg = App.prefs().getBoolean("ambient_bg", false);
+        if (z == 0) return bg ? 1 : 0;
+        if (z == 1) return bg ? 3 : 2;
+        return bg ? 5 : 4;
+    }
+    private static String portraitModeSummary() {
+        if (!advanced()) return "关闭";
+        int z = zoomIndex();
+        boolean bg = App.prefs().getBoolean("ambient_bg", false);
+        return ZOOM_LABELS[z] + (bg ? " · 氛围背景" : "");
+    }
+    private static void applyPortraitMode(int mode) {
+        android.content.SharedPreferences.Editor e = App.prefs().edit();
+        if (mode == 0) {
+            e.putBoolean("portrait_advanced", false).apply();
+            return;
+        }
+        e.putBoolean("portrait_advanced", true);
+        if (mode == 1) e.putInt("portrait_zoom", 0).putBoolean("ambient_bg", true);
+        else if (mode == 2) e.putInt("portrait_zoom", 1).putBoolean("ambient_bg", false);
+        else if (mode == 3) e.putInt("portrait_zoom", 1).putBoolean("ambient_bg", true);
+        else if (mode == 4) e.putInt("portrait_zoom", 2).putBoolean("ambient_bg", false);
+        else e.putInt("portrait_zoom", 2).putBoolean("ambient_bg", true);
+        e.apply();
+    }
+    private static int clockModeIndex() {
+        if (App.prefs().getBoolean("player_clock", false)) return 3;
+        int step = WatchCare.clockStep();
+        if (step == 30) return 1;
+        if (step == 60) return 2;
+        return 0;
+    }
+    private static void applyClockMode(int mode) {
+        if (mode == 3) {
+            App.prefs().edit().putBoolean("player_clock", true).apply();
+            WatchCare.setClock(0);
+        } else {
+            App.prefs().edit().putBoolean("player_clock", false).apply();
+            WatchCare.setClock(mode == 1 ? 30 : mode == 2 ? 60 : 0);
+        }
+    }
+    private static int relatedModeIndex() {
+        if (!App.prefs().getBoolean("detail_related_show", true)) return 2;
+        return App.prefs().getBoolean("detail_related_auto_expand", false) ? 1 : 0;
+    }
+    private static int resumeMode() { return Math.max(0, Math.min(2, App.prefs().getInt("resume_on_launch", 0))); }
+    private static int qualityIndex() {
+        String q = App.prefs().getString("quality", "720p");
+        for (int i = 0; i < QUALITIES.length; i++) if (QUALITIES[i].equals(q)) return i;
+        return 1;
+    }
+
+    // ------------------------------------------------------------ 渲染
+
+    private void show(int idx) {
+        current = idx;
+        Section sec = sections.get(idx);
+        sectionTitle.setText(sec.title);
+        sectionNote.setText(sec.note == null ? "" : sec.note);
+        sectionNote.setVisibility(sec.note == null ? View.GONE : View.VISIBLE);
+        rows.removeAllViews();
+        for (Item item : sec.items) rows.addView(row(item), rowLp());
+        // 右栏只在可选的行之间上下移动，到头停住；右键不再乱跳
+        List<View> f = new ArrayList<>();
+        for (int i = 0; i < rows.getChildCount(); i++) if (rows.getChildAt(i).isFocusable()) f.add(rows.getChildAt(i));
+        for (int i = 0; i < f.size(); i++) {
+            View r = f.get(i);
+            r.setNextFocusUpId((i == 0 ? r : f.get(i - 1)).getId());
+            r.setNextFocusDownId((i == f.size() - 1 ? r : f.get(i + 1)).getId());
+            r.setNextFocusRightId(r.getId());
+        }
+        rightScroll.smoothScrollTo(0, 0);
+        if ("storage".equals(sec.key)) refreshCache();
+        paintCategories();
+    }
+
+    private LinearLayout.LayoutParams rowLp() { LinearLayout.LayoutParams lp = Ui.lp(-1, Ui.dp(ctx, 58)); lp.bottomMargin = Ui.dp(ctx, 8); return lp; }
+
+    private View row(Item item) {
+        boolean usable = item.isEnabled();
+        LinearLayout row = Ui.row(ctx);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setTag(item.key);
+        row.setFocusable(usable && item.action != null);
+        row.setId(View.generateViewId());
+        Ui.padding(row, 22, 0, 18, 0);
+        TextView label = Ui.text(ctx, item.label, 17, !usable ? Ui.TEXT_3 : item.danger ? 0xFFFF6B60 : Ui.TEXT, false);
+        row.addView(label, Ui.lp(0, -2, 1));
+        TextView value = Ui.text(ctx, item.value == null ? "" : item.value.get(), 15, usable ? Ui.TEXT_2 : Ui.TEXT_3, false);
+        value.setSingleLine(true);
+        value.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        value.setMaxWidth(Ui.dp(ctx, 320));
+        value.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams vl = Ui.lp(-2, -2); vl.leftMargin = Ui.dp(ctx, 16);
+        row.addView(value, vl);
+        IconView chev = new IconView(ctx, IconView.CHEVRON_RIGHT, 16);
+        LinearLayout.LayoutParams cl = Ui.lp(Ui.dp(ctx, 16), Ui.dp(ctx, 16)); cl.leftMargin = Ui.dp(ctx, 10);
+        chev.setVisibility(!usable || item.action == null ? View.GONE : View.VISIBLE);
+        row.addView(chev, cl);
+        Runnable paint = () -> {
+            boolean f = usable && row.hasFocus();
+            row.setBackground(Ui.round(ctx, f ? Ui.FOCUS_FILL : Ui.FILL_2, 14));
+            label.setTextColor(!usable ? Ui.TEXT_3 : f ? Ui.ON_FOCUS : item.danger ? 0xFFFF6B60 : Ui.TEXT);
+            label.setTypeface(null, f ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            value.setTextColor(!usable ? Ui.TEXT_3 : f ? Ui.ON_FOCUS : Ui.TEXT_2);
+            chev.setColor(f ? Ui.ON_FOCUS : Ui.TEXT_3);
+        };
+        paint.run();
+        row.setOnFocusChangeListener((v, has) -> { paint.run(); paintCategories(); });
+        row.setOnKeyListener((v, code, e) -> {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_LEFT) { categoryViews.get(current).requestFocus(); return true; }
+            return false;
+        });
+        if (usable && item.action != null) row.setOnClickListener(v -> { lastRowKey = item.key; item.action.run(row); });
+        return row;
+    }
+
+    /** 当前分类：焦点在分类上=实底高亮；焦点在右侧=淡主题色底，告诉用户「正在看这一类」。 */
+    private void paintCategories() {
+        for (int i = 0; i < categoryViews.size(); i++) {
+            LinearLayout cat = categoryViews.get(i);
+            boolean f = cat.hasFocus(), sel = i == current;
+            cat.setBackground(f ? Ui.round(ctx, Ui.FOCUS_FILL, 14) : sel ? Ui.round(ctx, Ui.TINT_PRIMARY, 14) : null);
+            int fg = f ? Ui.ON_FOCUS : sel ? Ui.ACCENT_TEXT : Ui.TEXT_2;
+            ((IconView) cat.getChildAt(0)).setColor(fg);
+            TextView t = (TextView) cat.getChildAt(1);
+            t.setTextColor(fg);
+            t.setTypeface(null, f || sel ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        }
+    }
+
+    /** 选项改完后原地刷新数值，焦点留在原行。 */
+    private void refreshRows() {
+        String key = lastRowKey;
+        int section = sectionFor(key);
+        if (section < 0) section = current;
+        final int restoreSection = section;
+        rebuildingRows = true;
+        try {
+            show(restoreSection);
+            if (key != null) focusRow(key);
+        } finally {
+            rebuildingRows = false;
+        }
+        if (key != null) rows.post(() -> {
+            if (current != restoreSection) return;
+            rebuildingRows = true;
+            try { focusRow(key); }
+            finally { rebuildingRows = false; }
+        });
+    }
+
+    private int sectionFor(String key) {
+        if (key == null) return -1;
+        for (int i = 0; i < sections.size(); i++)
+            for (Item item : sections.get(i).items)
+                if (key.equals(item.key)) return i;
+        return -1;
+    }
+
+    private View rowByKey(String key) {
+        if (rows == null || key == null) return null;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View r = rows.getChildAt(i);
+            if (key.equals(r.getTag())) return r;
+        }
+        return null;
+    }
+
+    private void focusRow(String key) {
+        View r = rowByKey(key);
+        if (r != null) r.requestFocus();
+    }
+
+    private void focusFirstRow() {
+        for (int i = 0; i < rows.getChildCount(); i++) if (rows.getChildAt(i).isFocusable()) { rows.getChildAt(i).requestFocus(); return; }
+    }
+
+    private void refreshCache() {
+        App.io().execute(() -> {
+            long v = VideoCache.usedBytes(App.ctx()), im = ImageLoader.diskBytes();
+            final String total = mb(v + im), detail = "视频 " + mb(v) + " · 封面 " + mb(im);
+            host.runOnUiThread(() -> {
+                cacheTotal = total; cacheDetail = detail;
+                if (current < sections.size() && "storage".equals(sections.get(current).key))
+                    for (int i = 0; i < rows.getChildCount(); i++) { View r = rows.getChildAt(i);
+                        if ("cache".equals(r.getTag())) ((TextView) ((LinearLayout) r).getChildAt(1)).setText(total); }
+            });
+        });
+    }
+
+    private static String mb(long bytes) {
+        double m = bytes / 1048576.0;
+        return m < 0.1 ? "0 MB" : String.format(java.util.Locale.US, m < 10 ? "%.1f MB" : "%.0f MB", m);
+    }
+
+    /** 主题原地重建后，回到「偏好」分类并把焦点放回对应行。 */
+    public void restoreFocus(String key) {
+        for (int i = 0; i < sections.size(); i++) for (Item it : sections.get(i).items) if (it.key.equals(key)) {
+            final int idx = i;
+            root.post(() -> { show(idx); focusRow(key); });
+            return;
+        }
+    }
+
+    @Override public void onShow() { root.setBackgroundColor(Ui.BG); if (rows != null) { show(current); } }
+    @Override public void focusFirst() { if (!categoryViews.isEmpty()) categoryViews.get(current).requestFocus(); }
+    @Override public void bindNav(int id) { navId = id; for (View c : categoryViews) c.setNextFocusLeftId(id); }
+}

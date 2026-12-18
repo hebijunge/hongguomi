@@ -1,4 +1,4 @@
-/* 绿果 PC 桌面端两 Pass WebGL2 GPU 画质增强与视频补帧渲染引擎。 */
+/* 红果迷 PC 桌面端两 Pass WebGL2 GPU 画质增强与视频补帧渲染引擎。 */
 (function () {
   'use strict';
   var LV = (window.LV = window.LV || {});

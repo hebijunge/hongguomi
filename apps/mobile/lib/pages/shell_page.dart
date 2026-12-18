@@ -48,7 +48,7 @@ class _ShellPageState extends State<ShellPage> {
           : 32 + MediaQuery.paddingOf(context).bottom;
       showLvguoToast(
         context,
-        '再按一次退出绿果',
+        '再按一次退出红果迷',
         margin: EdgeInsets.fromLTRB(56, 0, 56, bottomMargin),
       );
       return;
@@ -483,7 +483,7 @@ class AdaptiveShellScaffold extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '绿果',
+                  '红果迷',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: c.t1, fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: -0.3),

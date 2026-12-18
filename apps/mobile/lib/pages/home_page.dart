@@ -676,7 +676,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
 
-            // 极简旗舰顶栏：左侧品牌 Logo + 绿果标题，右侧液态玻璃圆形搜索图标（去掉厚重固定搜索框）
+            // 极简旗舰顶栏：左侧品牌 Logo + 红果迷标题，右侧液态玻璃圆形搜索图标（去掉厚重固定搜索框）
             Positioned(
               left: 0,
               right: 0,
@@ -706,7 +706,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        '绿果',
+                        '红果迷',
                         style: TextStyle(
                           color: c.t1,
                           fontSize: 20,

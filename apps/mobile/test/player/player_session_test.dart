@@ -35,4 +35,21 @@ void main() {
     await PlayerSessionState.save(seriesId: '', episodeIndex: 0, vid: 'v', positionMs: 0);
     expect(await PlayerSessionState.load(), isNull);
   });
+
+  test('PlayerSession keeps metadata for same series and resets on series change', () {
+    final s = PlayerSession.instance;
+    s.bindSeries('series-a');
+    s.updateEpisodes([
+      {'vid': 'v1'},
+      {'vid': 'v2'},
+    ]);
+    s.setCurrent(1);
+    s.bindSeries('series-a');
+    expect(s.episodes.length, 2);
+    expect(s.currentIndex, 1);
+    s.bindSeries('series-b');
+    expect(s.episodes, isEmpty);
+    expect(s.currentIndex, 0);
+    expect(s.controllers, isEmpty);
+  });
 }

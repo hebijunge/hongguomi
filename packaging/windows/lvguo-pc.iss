@@ -1,4 +1,4 @@
-; 绿果PC Windows 安装向导脚本 (Inno Setup 6)
+; 红果迷PC Windows 安装向导脚本 (Inno Setup 6)
 ; 用法: iscc /DArch=x64 /DAppVersion=1.0.0 /DSourceDir=... /DOutputDir=... lvguo-pc.iss
 
 #ifndef Arch
@@ -17,7 +17,7 @@
   #define OutputDir "dist"
 #endif
 
-#define MyAppName "绿果PC"
+#define MyAppName "红果迷PC"
 #define MyAppPublisher "Pengfei"
 #define MyAppExeName "lvguo-pc.exe"
 

@@ -84,9 +84,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   DateTime _watchStartedAt = DateTime.now();
   int _lastChimeBucket = -1;
 
-  // 三容器播放器缓存（current - 1, current, current + 1, current + 2）
-  final Map<int, VideoPlayerController> _controllers = {};
-  final Map<int, Future<void>> _preparingFutures = {};
+  // 播放器控制器由 App 级 PlayerSession 持有（跨页面/旋转/分屏生命周期）
+  PlayerSession get _session => PlayerSession.instance;
+  Map<int, VideoPlayerController> get _controllers => _session.controllers;
+  Map<int, Future<void>> get _preparingFutures => _session.preparingFutures;
   final Map<int, List<DanmakuItem>> _danmakuMap = {};
   final Map<int, bool> _isOfflineMap = {};
 
@@ -107,6 +108,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _seriesId = widget.seriesId;
+    _session.bindSeries(_seriesId);
+    _session.attach();
     if (widget.preview != null) {
       _detail = Map<String, dynamic>.from(widget.preview!);
     }
@@ -120,6 +123,11 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     if (widget.initialController != null && widget.initialController!.value.isInitialized) {
       final ctrl = widget.initialController!;
+      final previous = _controllers[_current];
+      if (previous != null && previous != ctrl) {
+        previous.removeListener(_onActiveTick);
+        previous.dispose();
+      }
       if (_episodes.isEmpty) {
         _episodes = List.generate(
           _current + 1,
@@ -143,6 +151,25 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     }
     if (widget.initialNextController != null && widget.initialNextController!.value.isInitialized) {
       _controllers[_current + 1] = widget.initialNextController!;
+    }
+    // 同剧再次进入：接管 PlayerSession 中保留的控制器与选集，实现 0ms 续播
+    if (widget.initialController == null &&
+        widget.initialEpisodes == null &&
+        _controllers.isNotEmpty &&
+        _session.episodes.isNotEmpty) {
+      _episodes = List<Map<String, dynamic>>.from(_session.episodes);
+      _loading = false;
+      _current = _session.currentIndex.clamp(0, _episodes.length - 1);
+      _pageCtrl.dispose();
+      _pageCtrl = PageController(initialPage: _current);
+      final existing = _controllers[_current];
+      if (existing != null && existing.value.isInitialized) {
+        _pos = existing.value.position;
+        _dur = existing.value.duration;
+        existing.removeListener(_onActiveTick);
+        existing.addListener(_onActiveTick);
+        _isPlaying = existing.value.isPlaying;
+      }
     }
     _lastSleepSeq = AppState.instance.sleepTriggeredSeq;
     _watchStartedAt = DateTime.now();
@@ -285,7 +312,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _lastMediaSync = now;
     final title = pickTitle(_detail).isNotEmpty ? pickTitle(_detail) : widget.titleHint;
     _native.invokeMethod('updateMediaSession', {
-      'title': title.isNotEmpty ? title : '绿果短剧',
+      'title': title.isNotEmpty ? title : '红果迷短剧',
       'subtitle': '第 ${_current + 1} 集${_episodes.isNotEmpty ? ' · 共 ${_episodes.length} 集' : ''}',
       'isPlaying': _isPlaying,
       'positionMs': _pos.inMilliseconds,
@@ -363,9 +390,10 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     _exitFullscreenSystem();
     WakelockPlus.disable();
     for (final c in _controllers.values) {
-      c.dispose();
+      c.removeListener(_onActiveTick);
     }
-    _controllers.clear();
+    // 暂停当前播放并把控制器保留在 PlayerSession（5 分钟空闲后自动释放）
+    _session.detach(currentIndex: _current, seriesId: _seriesId);
     _pageCtrl.dispose();
     super.dispose();
   }
@@ -400,6 +428,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         start = 0;
       }
       if (!mounted) return;
+      _session.updateEpisodes(eps);
+      _session.setCurrent(start);
       setState(() {
         _detail = d;
         _episodes = eps;
@@ -451,6 +481,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       _dur = Duration.zero;
       _loading = true;
     });
+    _session.bindSeries(nextSeasonId);
+    _session.attach();
     await _loadDetail(switchSeason: true);
   }
 
@@ -460,6 +492,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     if (idx < 0 || idx >= _episodes.length) return;
     _reportProgress();
     _current = idx;
+    _session.setCurrent(idx);
 
     // 暂停其他容器，保留 [idx-1, idx, idx+1, idx+2] 释放更远的控制器
     for (final entry in _controllers.entries.toList()) {

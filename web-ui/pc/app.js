@@ -1,4 +1,4 @@
-/* 绿果统一前端（Apple TV 风格）：Web 端与 PC 端共用，按 /api/capabilities 动态开启 PC 高级能力。 */
+/* 红果迷统一前端（Apple TV 风格）：Web 端与 PC 端共用，按 /api/capabilities 动态开启 PC 高级能力。 */
 (function () {
   'use strict';
   var $ = LV.$, $$ = LV.$$, esc = LV.esc, api = LV.api;
@@ -106,7 +106,7 @@
       sendWinAction('maximize');
     });
   })();
-  function brandName() { return (LV.caps && LV.caps.desktop) ? '绿果PC' : '绿果WEB'; }
+  function brandName() { return (LV.caps && LV.caps.desktop) ? '红果迷PC' : '红果迷WEB'; }
   function isShowFps() { return !!LV.get('showFps'); }
   function title(t) { document.title = t ? t + ' - ' + brandName() : brandName(); }
   function mount(h) { view.innerHTML = '<div class="page">' + h + '</div>'; return view.firstChild; }
@@ -608,7 +608,7 @@
       if (!LV.caps.download) {
         title('离线下载');
         setTab('');
-        mount(empty('download', '仅支持绿果 PC 客户端', '离线下载管理功能仅在绿果 PC 桌面端开放', '<a class="btn primary" href="/">返回首页</a>'));
+        mount(empty('download', '仅支持红果迷 PC 客户端', '离线下载管理功能仅在红果迷 PC 桌面端开放', '<a class="btn primary" href="/">返回首页</a>'));
       } else {
         setTab('downloads');
         downloadsPage();
@@ -6132,9 +6132,9 @@
       var winCtrls = $('#winCtrls');
       if (winCtrls) winCtrls.hidden = !caps.customTitlebar;
       var brandTxt = $('#nav .brand span');
-      if (brandTxt) brandTxt.innerHTML = '绿果<b>' + ((LV.caps && LV.caps.desktop) ? 'PC' : 'WEB') + '</b>';
+      if (brandTxt) brandTxt.innerHTML = '红果迷<b>' + ((LV.caps && LV.caps.desktop) ? 'PC' : 'WEB') + '</b>';
       $$('#tabs a').forEach(function (a) { var sp = $('span', a); if (sp && !a.title) a.title = sp.textContent.trim(); });
-      if (!document.title || document.title === '绿果') document.title = brandName();
+      if (!document.title || document.title === '红果迷') document.title = brandName();
       var dlTab = $('#tabs [data-tab="downloads"]');
       if (dlTab) dlTab.hidden = !caps.download;
       return caps;

@@ -9,7 +9,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 
 /**
- * 绿果 Core JNI 统一桥接器。
+ * 红果迷 Core JNI 统一桥接器。
  *
  * 所有内容抓取、接口签名、设备注册、扫码/短信登录、云端同步及 CENC 解密流媒体服务
  * 均由单一 {@code liblvguo_core.so} 提供，TV Java 层只负责界面展示与播放器宿主控制。

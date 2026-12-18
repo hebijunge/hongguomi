@@ -134,7 +134,7 @@ void main() {
       expect(find.byKey(const ValueKey('shell-sidebar-nav')), findsOneWidget);
       expect(find.byKey(const ValueKey('shell-rail-nav')), findsNothing);
       expect(find.byKey(const ValueKey('shell-bottom-nav')), findsNothing);
-      expect(find.text('绿果'), findsOneWidget);
+      expect(find.text('红果迷'), findsOneWidget);
       expect(find.text('榜单'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

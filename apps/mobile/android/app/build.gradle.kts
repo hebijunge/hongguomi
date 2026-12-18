@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "ink.pengfei.lvguo_mobile"
+    namespace = "com.hongguomi.ajun"
     compileSdk = 36
 
     compileOptions {
@@ -18,7 +18,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "ink.pengfei.lvguo_mobile"
+        applicationId = "com.hongguomi.ajun"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
@@ -38,8 +38,6 @@ android {
         }
         create("car") {
             dimension = "form"
-            applicationId = "ink.pengfei.lvguo_mobile.car"
-            versionNameSuffix = "-car"
         }
     }
 

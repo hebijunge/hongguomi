@@ -10,7 +10,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 绿果 Core 单文件动态库加载器。
+ * 红果迷 Core 单文件动态库加载器。
  *
  * 加载策略（单文件无配置）：
  * 1. APK 内置基线 {@code System.loadLibrary("lvguo_core")}；

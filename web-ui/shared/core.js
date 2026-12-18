@@ -1,4 +1,4 @@
-/* 绿果TV 前端共享层：接口、设置、主题、提示、卡片、弹幕、进度上报、扫码登录。PC / 手机共用。 */
+/* 红果迷TV 前端共享层：接口、设置、主题、提示、卡片、弹幕、进度上报、扫码登录。PC / 手机共用。 */
 (function () {
   var LV = (window.LV = {});
   var $ = (s, r) => (r || document).querySelector(s);
@@ -1040,7 +1040,7 @@
   // ------------------------------------------------------------ 登录（扫码 / 手机号）
   LV.mountLogin = function (host, onDone, onClose, opts) {
     var addAccount = !!(opts && opts.addAccount);
-    var brand = (LV.caps && LV.caps.desktop) ? '绿果PC' : '绿果WEB';
+    var brand = (LV.caps && LV.caps.desktop) ? '红果迷PC' : '红果迷WEB';
     host.innerHTML = '<div class="login"><div class="panel">' + (onClose ? '<button class="lclose" aria-label="关闭">' + ic('close') + '</button>' : '') + '<img class="logo" src="' + LV.apiUrl('/shared/logo.png') + '" alt="">' +
       '<h1>' + (addAccount ? '添加其他账号' : brand) + '</h1>' +
       '<div class="ltabs" role="tablist"><button type="button" class="on" data-ltab="qr">扫码登录</button><button type="button" data-ltab="phone">手机号登录</button></div>' +

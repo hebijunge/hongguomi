@@ -94,8 +94,8 @@ def main():
     repo = here.parent.parent
 
     parser = argparse.ArgumentParser(description="构建绿果 TV APK（支持全架构或分架构输出）")
-    parser.add_argument("--version-code", type=int, default=int(os.environ.get("LVGUO_VERSION_CODE", "3038")))
-    parser.add_argument("--version-name", default=os.environ.get("LVGUO_VERSION_NAME", "3.3.6"))
+    parser.add_argument("--version-code", type=int, default=int(os.environ.get("LVGUO_VERSION_CODE", "4000")))
+    parser.add_argument("--version-name", default=os.environ.get("LVGUO_VERSION_NAME", "4.0.0"))
     parser.add_argument("--core-version", default=os.environ.get("LVGUO_CORE_VERSION", ""))
     parser.add_argument("--abi", choices=("all", "arm64-v8a", "armeabi-v7a"), default=os.environ.get("LVGUO_APK_ABI", "all"))
     parser.add_argument("--arm64-so", default=os.environ.get("LVGUO_ARM64_SO", str(repo / "target/aarch64-linux-android/release/liblvguo_core.so")))
@@ -150,7 +150,7 @@ def main():
     manifest_text = (
         manifest_text
         .replace("${appLabel}", "@string/app_name")
-        .replace("${applicationId}", "ink.pengfei.lvguo")
+        .replace("${applicationId}", "com.hongguomi.ajun.tv")
         .replace("${updateChannel}", os.environ.get("LVGUO_UPDATE_CHANNEL", "stable"))
     )
     manifest_text = re.sub(r'android:versionCode="[^"]+"', f'android:versionCode="{args.version_code}"', manifest_text, count=1)
@@ -168,8 +168,8 @@ def main():
     aapt_link = [
         exe(bt, "aapt2"), "link",
         "--auto-add-overlay",
-        "--custom-package", "ink.pengfei.lvguo",
-        "--rename-manifest-package", "ink.pengfei.lvguo",
+        "--custom-package", "com.hongguomi.ajun.tv",
+        "--rename-manifest-package", "com.hongguomi.ajun.tv",
     ]
     if library_packages:
         aapt_link.extend(["--extra-packages", ":".join(library_packages)])
