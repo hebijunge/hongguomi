@@ -631,11 +631,23 @@ jobs:
           done
       - uses: actions/upload-artifact@v7
         with:
-          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-*.apk
+          name: flutter-mobile-arm64
+          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-arm64-v8a.apk
           archive: false
       - uses: actions/upload-artifact@v7
         with:
-          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-*.apk
+          name: flutter-mobile-armv7
+          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-armeabi-v7a.apk
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flutter-car-arm64
+          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-arm64-v8a.apk
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flutter-car-armv7
+          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-armeabi-v7a.apk
           archive: false
 
   summary:
