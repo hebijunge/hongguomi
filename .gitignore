@@ -15,6 +15,3 @@ hosts/android-tv/app/build/
 hosts/android-tv/jniLibs/
 hosts/android-tv/third_party/hgtv_media3_dependencies/
 !hosts/android-tv/third_party/hgtv_media3_dependencies/artifacts.json
-
-# 手机版本源码（独立仓库，单独管理，不纳入本仓库）
-lvguo-mobile/

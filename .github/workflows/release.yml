@@ -71,6 +71,17 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: 运行 Rust 单元测试
         run: cargo test --workspace
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+      - name: Flutter 静态检查与单元测试
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
 
   build-linux:
     name: Linux (${{ matrix.id }})
@@ -554,9 +565,79 @@ jobs:
           path: out/core/lvguo-core-android-armeabi-v7a.so
           archive: false
 
+  build-flutter-android:
+    name: 手机 / 平板与车机 APK (Flutter)
+    needs: test
+    if: needs.test.outputs.kind != 'core'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: flutter-android-ndk
+      - name: 安装 Android SDK 组件与 NDK 26.3
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "ndk;26.3.11579264"
+      - name: 交叉编译 Android 核心并放入 jniLibs
+        env:
+          LVGUO_CORE_VERSION: ${{ needs.test.outputs.kind == 'core' && needs.test.outputs.core_version || '' }}
+        run: |
+          NDK="$ANDROID_SDK_ROOT/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK/aarch64-linux-android23-clang"
+          export CC_aarch64_linux_android="$NDK/aarch64-linux-android23-clang"
+          export AR_aarch64_linux_android="$NDK/llvm-ar"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$NDK/armv7a-linux-androideabi23-clang"
+          export CC_armv7_linux_androideabi="$NDK/armv7a-linux-androideabi23-clang"
+          export AR_armv7_linux_androideabi="$NDK/llvm-ar"
+          cargo build -p lvguo-core --release --target aarch64-linux-android
+          cargo build -p lvguo-core --release --target armv7-linux-androideabi
+          mkdir -p apps/mobile/android/app/src/main/jniLibs/arm64-v8a apps/mobile/android/app/src/main/jniLibs/armeabi-v7a
+          cp target/aarch64-linux-android/release/liblvguo_core.so apps/mobile/android/app/src/main/jniLibs/arm64-v8a/liblvguo_core.so
+          cp target/armv7-linux-androideabi/release/liblvguo_core.so apps/mobile/android/app/src/main/jniLibs/armeabi-v7a/liblvguo_core.so
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+      - name: 构建手机/平板与车机 APK
+        working-directory: apps/mobile
+        env:
+          VER: ${{ needs.test.outputs.version }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          flutter pub get
+          if [[ -n "${KEYSTORE_B64}" ]]; then
+            echo "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+            export LVGUO_KEYSTORE="${RUNNER_TEMP}/release.keystore"
+          fi
+          flutter build apk --release --flavor mobile
+          flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car
+          mkdir -p ../../out/flutter
+          cp build/app/outputs/flutter-apk/app-mobile-release.apk "../../out/flutter/LvguoMobile-${VER}.apk"
+          cp build/app/outputs/flutter-apk/app-car-release.apk "../../out/flutter/LvguoCar-${VER}.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: out/flutter/LvguoMobile-${{ needs.test.outputs.version }}.apk
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          path: out/flutter/LvguoCar-${{ needs.test.outputs.version }}.apk
+          archive: false
+
   summary:
     name: 输出构建产物与用途清单
-    needs: [test, build-linux, build-windows, build-macos, build-ios, build-android]
+    needs: [test, build-linux, build-windows, build-macos, build-ios, build-android, build-flutter-android]
     if: always() && needs.test.result == 'success'
     runs-on: ubuntu-24.04
     steps:
@@ -581,6 +662,8 @@ jobs:
               echo "| 文件名 | 适用平台与用途 | 说明 |"
               echo "| --- | --- | --- |"
               echo "| \`LvguoTV-${VER}.zip\` | Android 手机 / 电视（64/32 位通用） | 内含 \`LvguoTV-${VER}.apk\` 与 \`使用说明.txt\`，同时支持 \`arm64-v8a\` 与 \`armeabi-v7a\` |"
+              echo "| \`LvguoMobile-${VER}.apk\` | Android 手机 / 平板（Flutter） | 内含 arm64-v8a 核心，支持横竖屏/分屏/PiP |"
+              echo "| \`LvguoCar-${VER}.apk\` | Android 车机（Flutter car flavor） | 可共存安装，大触控/车机布局/夜间深色 |"
               echo "| \`LvguoPC-${VER}-win.zip\` | Windows 64/32 位统一安装包 | 内含 \`LvguoPC-Setup-${VER}-win.exe\` 与 \`使用说明.txt\`，避开浏览器裸 exe 拦截 |"
               echo "| \`LvguoPC-${VER}-macOS.zip\` | macOS Universal 通用镜像包 | 内含 \`LvguoPC-${VER}-macOS.dmg\` 与 \`使用说明.txt\`（M 系 + Intel） |"
               echo "| \`lvguo-web-${VER}-macos.tar.gz\` | macOS Web 服务端通用包 | 内含 \`lvguo-web\`、\`liblvguo_core.dylib\` 与 \`使用说明.txt\` |"
@@ -604,8 +687,8 @@ jobs:
 
   publish-release:
     name: 发布 GitHub Release（按 Tag 类型独立发布 UI 或 Core）
-    if: always() && (needs.test.outputs.kind == 'core' || needs.test.outputs.kind == 'ui') && (needs.build-linux.result == 'success' || needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-ios.result == 'success' || needs.build-android.result == 'success')
-    needs: [test, build-linux, build-windows, build-macos, build-ios, build-android]
+    if: always() && (needs.test.outputs.kind == 'core' || needs.test.outputs.kind == 'ui') && (needs.build-linux.result == 'success' || needs.build-windows.result == 'success' || needs.build-macos.result == 'success' || needs.build-ios.result == 'success' || needs.build-android.result == 'success' || needs.build-flutter-android.result == 'success')
+    needs: [test, build-linux, build-windows, build-macos, build-ios, build-android, build-flutter-android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -625,8 +708,10 @@ jobs:
         run: |
           mkdir -p release-assets
           if [[ "$KIND" == "ui" ]]; then
-            find artifacts -maxdepth 2 -type f \( -name "LvguoTV-*.zip" -o -name "LvguoPC-*.zip" -o -name "LvguoPC-*.tar.gz" -o -name "lvguo-web-*.zip" -o -name "lvguo-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
+            find artifacts -maxdepth 2 -type f \( -name "LvguoTV-*.zip" -o -name "LvguoMobile-*.apk" -o -name "LvguoCar-*.apk" -o -name "LvguoPC-*.zip" -o -name "LvguoPC-*.tar.gz" -o -name "lvguo-web-*.zip" -o -name "lvguo-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
             test -f "release-assets/LvguoTV-${VER}.zip"
+            test -f "release-assets/LvguoMobile-${VER}.apk"
+            test -f "release-assets/LvguoCar-${VER}.apk"
             test -f "release-assets/LvguoPC-${VER}-win.zip"
             test -f "release-assets/LvguoPC-${VER}-macOS.zip"
             test -f "release-assets/lvguo-web-${VER}-macos.tar.gz"
@@ -656,6 +741,8 @@ jobs:
           ### 附件说明
 
           - **Android / TV（64 / 32 位全架构）**：\`LvguoTV-${VER}.zip\`
+          - **Android 手机 / 平板**：\`LvguoMobile-${VER}.apk\`（Flutter 宿主，arm64-v8a）
+          - **Android 车机**：\`LvguoCar-${VER}.apk\`（与手机版可共存，大触控 / 车机布局）
           - **Windows（64 / 32 位通用）**：\`LvguoPC-${VER}-win.zip\`（含安装向导） / \`lvguo-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`LvguoPC-${VER}-macOS.zip\` / \`lvguo-web-${VER}-macos.tar.gz\`
           - **Linux（x86_64 / x86 / arm64 / armv7）**：\`LvguoPC-${VER}-linux-*.tar.gz\` / \`lvguo-web-${VER}-linux-*.tar.gz\`
