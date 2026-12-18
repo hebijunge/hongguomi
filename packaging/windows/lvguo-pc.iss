@@ -19,7 +19,7 @@
 
 #define MyAppName "红果迷PC"
 #define MyAppPublisher "Pengfei"
-#define MyAppExeName "lvguo-pc.exe"
+#define MyAppExeName "HongguomiPC.exe"
 
 [Setup]
 AppId={{8D6E4A21-7C1B-4E2A-9B0F-3A91D48F2011}
@@ -27,7 +27,7 @@ AppName={#MyAppName}
 AppVersion={#AppVersion}
 AppVerName={#MyAppName} {#AppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={localappdata}\Programs\LvguoPC
+DefaultDirName={localappdata}\Programs\HongguomiPC
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 DisableProgramGroupPage=yes
@@ -35,10 +35,10 @@ DisableDirPage=no
 ShowLanguageDialog=no
 OutputDir={#OutputDir}
 #ifdef SourceDir64
-  OutputBaseFilename=LvguoPC-Setup-{#AppVersion}-win
+  OutputBaseFilename=HongguomiPC-Setup-{#AppVersion}-win
   ArchitecturesInstallIn64BitMode=x64compatible
 #else
-  OutputBaseFilename=LvguoPC-Setup-{#AppVersion}-win-{#Arch}
+  OutputBaseFilename=HongguomiPC-Setup-{#AppVersion}-win-{#Arch}
   #if Arch == "x64"
     ArchitecturesAllowed=x64compatible
     ArchitecturesInstallIn64BitMode=x64compatible
@@ -64,12 +64,12 @@ Name: "protocol"; Description: "注册 lvguo:// 桌面协议"; GroupDescription:
 
 [Files]
 #ifdef SourceDir64
-Source: "{#SourceDir64}\lvguo-pc.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
+Source: "{#SourceDir64}\HongguomiPC.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
 Source: "{#SourceDir64}\lvguo_core.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: Is64BitInstallMode
-Source: "{#SourceDir32}\lvguo-pc.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
+Source: "{#SourceDir32}\HongguomiPC.exe"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
 Source: "{#SourceDir32}\lvguo_core.dll"; DestDir: "{app}"; Flags: ignoreversion; Check: not Is64BitInstallMode
 #else
-Source: "{#SourceDir}\lvguo-pc.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\HongguomiPC.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\lvguo_core.dll"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 
@@ -78,8 +78,8 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LvguoPC"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
-Root: HKCU; Subkey: "Software\Classes\lvguo"; ValueType: string; ValueData: "URL:LvguoPC Protocol"; Flags: uninsdeletekey; Tasks: protocol
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "HongguomiPC"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startup
+Root: HKCU; Subkey: "Software\Classes\lvguo"; ValueType: string; ValueData: "URL:HongguomiPC Protocol"; Flags: uninsdeletekey; Tasks: protocol
 Root: HKCU; Subkey: "Software\Classes\lvguo"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletekey; Tasks: protocol
 Root: HKCU; Subkey: "Software\Classes\lvguo\DefaultIcon"; ValueType: string; ValueData: "{app}\{#MyAppExeName},0"; Flags: uninsdeletekey; Tasks: protocol
 Root: HKCU; Subkey: "Software\Classes\lvguo\shell\open\command"; ValueType: string; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Flags: uninsdeletekey; Tasks: protocol

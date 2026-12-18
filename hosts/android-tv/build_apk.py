@@ -100,7 +100,7 @@ def main():
     parser.add_argument("--abi", choices=("all", "arm64-v8a", "armeabi-v7a"), default=os.environ.get("LVGUO_APK_ABI", "all"))
     parser.add_argument("--arm64-so", default=os.environ.get("LVGUO_ARM64_SO", str(repo / "target/aarch64-linux-android/release/liblvguo_core.so")))
     parser.add_argument("--armv7-so", default=os.environ.get("LVGUO_ARMV7_SO", str(repo / "target/armv7-linux-androideabi/release/liblvguo_core.so")))
-    parser.add_argument("--out", default=str(here / "out/lvguo-tv.apk"))
+    parser.add_argument("--out", default=str(here / "out/hongguomi-tv.apk"))
     args = parser.parse_args()
     core_version = args.core_version.strip() or read_core_version(repo)
     if not core_version:

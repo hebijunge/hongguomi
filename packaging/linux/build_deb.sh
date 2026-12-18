@@ -34,27 +34,27 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/DEBIAN" \
-  "$STAGE/opt/lvguo-pc" \
+  "$STAGE/opt/hongguomi-pc" \
   "$STAGE/usr/bin" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/icons/hicolor/256x256/apps"
 
-install -m 0755 "$BIN_PATH" "$STAGE/opt/lvguo-pc/lvguo-pc"
-install -m 0644 "$CORE_PATH" "$STAGE/opt/lvguo-pc/liblvguo_core.so"
-install -m 0644 "$ICON_PATH" "$STAGE/usr/share/icons/hicolor/256x256/apps/lvguo-pc.png"
+install -m 0755 "$BIN_PATH" "$STAGE/opt/hongguomi-pc/hongguomi-pc"
+install -m 0644 "$CORE_PATH" "$STAGE/opt/hongguomi-pc/liblvguo_core.so"
+install -m 0644 "$ICON_PATH" "$STAGE/usr/share/icons/hicolor/256x256/apps/hongguomi-pc.png"
 
-cat > "$STAGE/usr/bin/lvguo-pc" <<'EOF'
+cat > "$STAGE/usr/bin/hongguomi-pc" <<'EOF'
 #!/usr/bin/env bash
-exec /opt/lvguo-pc/lvguo-pc "$@"
+exec /opt/hongguomi-pc/hongguomi-pc "$@"
 EOF
-chmod 0755 "$STAGE/usr/bin/lvguo-pc"
+chmod 0755 "$STAGE/usr/bin/hongguomi-pc"
 
-cat > "$STAGE/usr/share/applications/lvguo-pc.desktop" <<'EOF'
+cat > "$STAGE/usr/share/applications/hongguomi-pc.desktop" <<'EOF'
 [Desktop Entry]
-Name=绿果PC
-Comment=绿果PC 桌面客户端（基于 lvguo-core）
-Exec=/usr/bin/lvguo-pc %U
-Icon=lvguo-pc
+Name=红果迷PC
+Comment=红果迷PC 桌面客户端（基于 lvguo-core）
+Exec=/usr/bin/hongguomi-pc %U
+Icon=hongguomi-pc
 Terminal=false
 Type=Application
 Categories=AudioVideo;Video;Player;
@@ -62,16 +62,16 @@ MimeType=x-scheme-handler/lvguo;
 EOF
 
 cat > "$STAGE/DEBIAN/control" <<EOF
-Package: lvguo-pc
+Package: hongguomi-pc
 Version: $APP_VERSION
 Section: video
 Priority: optional
 Architecture: $ARCH
 Maintainer: Pengfei <support@pengfei.ink>
 Recommends: mpv, xdg-utils
-Description: 绿果PC 独立桌面客户端（基于单一动态库 lvguo-core，支持本地解析、mpv 硬件播放与单文件热更新）
+Description: 红果迷PC 独立桌面客户端（基于单一动态库 lvguo-core，支持本地解析、mpv 硬件播放与单文件热更新）
 EOF
 
-OUT_DEB="$OUT_DIR/LvguoPC-$APP_VERSION-linux-$ARCH.deb"
+OUT_DEB="$OUT_DIR/HongguomiPC-$APP_VERSION-linux-$ARCH.deb"
 dpkg-deb --root-owner-group --build "$STAGE" "$OUT_DEB"
 echo "生成 Linux 安装包: $OUT_DEB"

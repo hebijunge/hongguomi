@@ -37,17 +37,17 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 STAGE="$WORK/dmg-stage"
-APP="$STAGE/绿果PC.app"
+APP="$STAGE/红果迷PC.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resources"
 
 if [[ -n "$BIN_SINGLE" && -n "$CORE_SINGLE" ]]; then
-  cp -f "$BIN_SINGLE" "$APP/Contents/MacOS/lvguo-pc"
+  cp -f "$BIN_SINGLE" "$APP/Contents/MacOS/HongguomiPC"
   cp -f "$CORE_SINGLE" "$APP/Contents/Frameworks/liblvguo_core.dylib"
 else
-  lipo -create "$BIN_ARM64" "$BIN_X64" -output "$APP/Contents/MacOS/lvguo-pc"
+  lipo -create "$BIN_ARM64" "$BIN_X64" -output "$APP/Contents/MacOS/HongguomiPC"
   lipo -create "$CORE_ARM64" "$CORE_X64" -output "$APP/Contents/Frameworks/liblvguo_core.dylib"
 fi
-chmod +x "$APP/Contents/MacOS/lvguo-pc"
+chmod +x "$APP/Contents/MacOS/HongguomiPC"
 install_name_tool -id "@rpath/liblvguo_core.dylib" "$APP/Contents/Frameworks/liblvguo_core.dylib" || true
 
 # 从 PNG 生成 macOS .icns 图标
@@ -66,12 +66,12 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-  <key>CFBundleExecutable</key><string>lvguo-pc</string>
+  <key>CFBundleExecutable</key><string>HongguomiPC</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleIdentifier</key><string>ink.pengfei.lvguo.pc</string>
+  <key>CFBundleIdentifier</key><string>com.hongguomi.ajun.pc</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>绿果PC</string>
-  <key>CFBundleDisplayName</key><string>绿果PC</string>
+  <key>CFBundleName</key><string>红果迷PC</string>
+  <key>CFBundleDisplayName</key><string>红果迷PC</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${APP_VERSION}</string>
   <key>CFBundleVersion</key><string>${APP_VERSION}</string>
@@ -85,13 +85,13 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 ln -s /Applications "$STAGE/Applications"
 
 if [[ "$ARCH" == "universal" ]]; then
-  OUT_DMG="$OUT_DIR/LvguoPC-${APP_VERSION}-macOS.dmg"
+  OUT_DMG="$OUT_DIR/HongguomiPC-${APP_VERSION}-macOS.dmg"
 else
-  OUT_DMG="$OUT_DIR/LvguoPC-${APP_VERSION}-macOS-${ARCH}.dmg"
+  OUT_DMG="$OUT_DIR/HongguomiPC-${APP_VERSION}-macOS-${ARCH}.dmg"
 fi
 rm -f "$OUT_DMG"
 for attempt in 1 2 3 4 5; do
-  if hdiutil create -volname "绿果PC" -srcfolder "$STAGE" -ov -format UDZO "$OUT_DMG"; then
+  if hdiutil create -volname "红果迷PC" -srcfolder "$STAGE" -ov -format UDZO "$OUT_DMG"; then
     break
   fi
   if [[ "$attempt" -eq 5 ]]; then
@@ -100,7 +100,7 @@ for attempt in 1 2 3 4 5; do
   fi
   echo "hdiutil create 遇到临时占用，第 ${attempt} 次重试前等待..." >&2
   rm -f "$OUT_DMG"
-  for vol in /Volumes/绿果PC*; do
+  for vol in /Volumes/红果迷PC*; do
     [[ -e "$vol" ]] && hdiutil detach "$vol" -force >/dev/null 2>&1 || true
   done
   sleep 3

@@ -39,7 +39,7 @@
 | --- | --- | --- | --- |
 | **红果迷** | 手机、平板、车机 | `com.hongguomi.ajun`（car flavor 同包名） | Flutter 3.44+ · `dart:ffi` |
 | **红果迷 TV / 智慧屏** | Android TV、投影盒子、华为智慧屏 4.3 | `com.hongguomi.ajun.tv` | Java 原生壳 · JNI · Media3 |
-| **红果迷PC** | Windows 10/11（x64） | `lvguo-pc.exe` / `LvguoPC-Setup-4.0.0-win.exe` | Rust 宿主 + Web UI · C-ABI |
+| **红果迷PC** | Windows 10/11（x64） | `HongguomiPC.exe` / `HongguomiPC-Setup-4.0.0-win.exe` | Rust 宿主 + Web UI · C-ABI |
 
 ## 功能特性
 
@@ -124,7 +124,7 @@ flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car # �
 # Android TV / 智慧屏 APK（需先交叉编译 arm64/armv7 liblvguo_core.so）
 cargo build -p lvguo-core --release --target aarch64-linux-android
 cargo build -p lvguo-core --release --target armv7-linux-androideabi
-python3 hosts/android-tv/build_apk.py --version-name 4.0.0 --version-code 4000 --out dist/LvguoTV-4.0.0.apk
+python3 hosts/android-tv/build_apk.py --version-name 4.0.0 --version-code 4000 --out dist/HongguomiTV-4.0.0.apk
 ```
 
 Android 交叉编译需安装对应 Rust target 与 NDK；TV 打包依赖会优先通过阿里云 Maven 镜像下载并自动回退官方源。完整发布由 `.github/workflows/release.yml` 在推送 `v*`（客户端）或 `core-v*`（Core）标签时执行。
