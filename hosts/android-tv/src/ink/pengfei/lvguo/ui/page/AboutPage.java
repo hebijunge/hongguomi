@@ -19,6 +19,7 @@ import ink.pengfei.lvguo.ui.widget.RoundFrame;
 public class AboutPage extends Page {
     public static final String GITHUB = "https://github.com/Amor5207/lvguo-core";
     private View updateAction;
+    private View selfCheckAction;
 
     @Override protected View build() {
         FrameLayout root = new FrameLayout(ctx);
@@ -57,6 +58,11 @@ public class AboutPage extends Page {
             LinearLayout.LayoutParams al = Ui.lp(-2, -2); al.topMargin = Ui.dp(ctx, 14);
             left.addView(updateAction, al);
         }
+        selfCheckAction = Ui.action(ctx, "接口自检", -1, false);
+        selfCheckAction.setOnClickListener(x ->
+                ink.pengfei.lvguo.ui.CoreDiagnostics.showSelfCheck(host, selfCheckAction));
+        LinearLayout.LayoutParams scl2 = Ui.lp(-2, -2); scl2.topMargin = Ui.dp(ctx, 12);
+        left.addView(selfCheckAction, scl2);
 
         LinearLayout gh = Ui.row(ctx);
         gh.setGravity(Gravity.CENTER_VERTICAL);
@@ -116,7 +122,7 @@ public class AboutPage extends Page {
     }
 
     @Override public void onShow() { focusFirst(); }
-    @Override public void focusFirst() { if (updateAction != null) updateAction.requestFocus(); else if (root != null) root.requestFocus(); }
+    @Override public void focusFirst() { if (updateAction != null) updateAction.requestFocus(); else if (selfCheckAction != null) selfCheckAction.requestFocus(); else if (root != null) root.requestFocus(); }
 
     private static Bitmap qr(String text) {
         try {

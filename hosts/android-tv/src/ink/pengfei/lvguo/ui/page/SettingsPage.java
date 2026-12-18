@@ -346,6 +346,18 @@ public class SettingsPage extends Page {
             row.postDelayed(this::refreshRows, 1500);
         }));
         about.items.add(new Item("diagnostics", "设备诊断", () -> "网络 / 内存 / 性能 / 播放", row -> showDiagnostics(row)));
+        about.items.add(new Item("selfcheck", "接口自检", () -> "首页 / 搜索 / 播放 / 联想", row ->
+                ink.pengfei.lvguo.ui.CoreDiagnostics.showSelfCheck(host, row)));
+        about.items.add(new Item("core_diag", "播放诊断", () -> "Core 探测 / 解码器 / WebView", row ->
+                ink.pengfei.lvguo.ui.CoreDiagnostics.showPlaybackDiagnostics(host, row)));
+        about.items.add(new Item("pointer_probe", "输入事件探针", () ->
+                        ink.pengfei.lvguo.ui.PointerProbe.enabled() ? "开启" : "关闭", row ->
+                TvDialog.choose(host, "输入事件探针", "开启后指针/滚轮/按键事件写入 logcat（标签 LvguoPointerProbe），用于智慧屏遥控适配排查",
+                        new String[]{"关闭", "开启"}, ink.pengfei.lvguo.ui.PointerProbe.enabled() ? 1 : 0, row, i -> {
+                            ink.pengfei.lvguo.ui.PointerProbe.setEnabled(i == 1);
+                            if (i == 1) host.toast("已开启：adb logcat -s LvguoPointerProbe");
+                            refreshRows();
+                        })));
         about.items.add(new Item("about", "关于软件", () -> version, row -> host.openList(new AboutPage())));
         sections.add(about);
     }

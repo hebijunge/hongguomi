@@ -362,12 +362,354 @@ fn cleanup_native_players() {
     }
 }
 
+/// 主窗口几何（物理像素）与最大化状态，持久化到 `<dataDir>/pc.window.json`。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct WinGeometry {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    maximized: bool,
+}
+
+/// 显示器工作区（物理像素）；`primary` 标记主屏。
+#[derive(Clone, Copy, Debug)]
+struct WorkArea {
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    primary: bool,
+}
+
+/// 最小逻辑窗口尺寸（CSS/逻辑像素，按当前显示器 DPI 换算为物理像素校验）。
+const MIN_WIN_W: u32 = 960;
+const MIN_WIN_H: u32 = 600;
+const DEFAULT_WIN_W: u32 = 1280;
+const DEFAULT_WIN_H: u32 = 800;
+
+fn load_window_geometry(data_dir: &Path) -> Option<WinGeometry> {
+    let text = std::fs::read_to_string(data_dir.join("pc.window.json")).ok()?;
+    let v: Value = serde_json::from_str(&text).ok()?;
+    let x: i32 = v.get("x")?.as_i64()?.try_into().ok()?;
+    let y: i32 = v.get("y")?.as_i64()?.try_into().ok()?;
+    let w: u32 = v.get("w")?.as_u64()?.try_into().ok()?;
+    let h: u32 = v.get("h")?.as_u64()?.try_into().ok()?;
+    if w == 0 || h == 0 {
+        return None;
+    }
+    Some(WinGeometry {
+        x,
+        y,
+        w,
+        h,
+        maximized: v.get("maximized").and_then(Value::as_bool).unwrap_or(false),
+    })
+}
+
+fn save_window_geometry(data_dir: &Path, geom: WinGeometry) {
+    let _ = std::fs::create_dir_all(data_dir);
+    let body = json!({
+        "x": geom.x,
+        "y": geom.y,
+        "w": geom.w,
+        "h": geom.h,
+        "maximized": geom.maximized,
+    });
+    let path = data_dir.join("pc.window.json");
+    let tmp = data_dir.join("pc.window.json.tmp");
+    if std::fs::write(&tmp, body.to_string()).is_ok() {
+        let _ = std::fs::rename(&tmp, &path);
+    }
+}
+
+fn min_size_physical(scale: f64) -> (u32, u32) {
+    let s = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+    (
+        (MIN_WIN_W as f64 * s).round().max(1.0) as u32,
+        (MIN_WIN_H as f64 * s).round().max(1.0) as u32,
+    )
+}
+
+fn centered_geometry(w: u32, h: u32, area: &WorkArea, maximized: bool) -> WinGeometry {
+    let cw = w.max(1).min(area.w.max(1));
+    let ch = h.max(1).min(area.h.max(1));
+    WinGeometry {
+        x: area.x + (area.w as i32 - cw as i32) / 2,
+        y: area.y + (area.h as i32 - ch as i32) / 2,
+        w: cw,
+        h: ch,
+        maximized,
+    }
+}
+
+fn intersect_area(geom: &WinGeometry, area: &WorkArea) -> i64 {
+    let ax = i64::from(area.x);
+    let ay = i64::from(area.y);
+    let ar = ax + i64::from(area.w);
+    let ab = ay + i64::from(area.h);
+    let gx = i64::from(geom.x);
+    let gy = i64::from(geom.y);
+    let gr = gx + i64::from(geom.w);
+    let gb = gy + i64::from(geom.h);
+    let iw = (gr.min(ar) - gx.max(ax)).max(0);
+    let ih = (gb.min(ab) - gy.max(ay)).max(0);
+    iw * ih
+}
+
+/// 恢复窗口前用当前显示器工作区校验：越界/显示器断开 -> 回退主屏居中；部分越界 -> 约束到工作区内。
+fn resolve_window_geometry(saved: Option<WinGeometry>, areas: &[WorkArea], scale: f64) -> WinGeometry {
+    let (min_w, min_h) = min_size_physical(scale);
+    let Some(primary) = areas
+        .iter()
+        .find(|a| a.primary)
+        .or_else(|| areas.first())
+        .copied()
+    else {
+        let g = saved.unwrap_or(WinGeometry {
+            x: 0,
+            y: 0,
+            w: min_w,
+            h: min_h,
+            maximized: false,
+        });
+        return WinGeometry {
+            w: g.w.max(min_w),
+            h: g.h.max(min_h),
+            ..g
+        };
+    };
+    let Some(mut g) = saved else {
+        let dw = ((DEFAULT_WIN_W as f64 * scale).round() as u32).max(min_w);
+        let dh = ((DEFAULT_WIN_H as f64 * scale).round() as u32).max(min_h);
+        return centered_geometry(dw, dh, &primary, false);
+    };
+    let maximized = g.maximized;
+    g.w = g.w.max(min_w);
+    g.h = g.h.max(min_h);
+    let mut best: Option<(&WorkArea, i64)> = None;
+    for a in areas {
+        let inter = intersect_area(&g, a);
+        if inter > 0 {
+            let better = match best {
+                None => true,
+                Some((_, cur)) => inter > cur,
+            };
+            if better {
+                best = Some((a, inter));
+            }
+        }
+    }
+    let Some((area, inter)) = best else {
+        return centered_geometry(g.w, g.h, &primary, maximized);
+    };
+    let total = i64::from(g.w) * i64::from(g.h);
+    if total > 0 && inter * 4 < total {
+        return centered_geometry(g.w, g.h, &primary, maximized);
+    }
+    let cw = g.w.min(area.w.max(1));
+    let ch = g.h.min(area.h.max(1));
+    let max_x = (area.x + area.w as i32 - cw as i32).max(area.x);
+    let max_y = (area.y + area.h as i32 - ch as i32).max(area.y);
+    WinGeometry {
+        x: g.x.clamp(area.x, max_x),
+        y: g.y.clamp(area.y, max_y),
+        w: cw,
+        h: ch,
+        maximized,
+    }
+}
+
+/// 枚举当前所有显示器工作区（Windows 走 Win32 `GetMonitorInfoW`，其它桌面端退化到显示器全区域）。
+#[cfg(target_os = "windows")]
+fn collect_work_areas() -> Vec<WorkArea> {
+    use std::ffi::c_void;
+
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+    #[repr(C)]
+    struct MonitorInfo {
+        cb_size: u32,
+        monitor: Rect,
+        work: Rect,
+        flags: u32,
+    }
+    type HMonitor = *mut c_void;
+    type Hdc = *mut c_void;
+    type EnumProc = unsafe extern "system" fn(HMonitor, Hdc, *mut Rect, isize) -> i32;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn EnumDisplayMonitors(hdc: Hdc, clip: *const Rect, proc: EnumProc, data: isize) -> i32;
+        fn GetMonitorInfoW(monitor: HMonitor, info: *mut MonitorInfo) -> i32;
+        fn SystemParametersInfoW(action: u32, param: u32, out: *mut c_void, win_ini: u32) -> i32;
+    }
+
+    unsafe extern "system" fn collect(
+        hmon: HMonitor,
+        _hdc: Hdc,
+        _clip: *mut Rect,
+        data: isize,
+    ) -> i32 {
+        if data == 0 {
+            return 1;
+        }
+        let out = &mut *(data as *mut Vec<WorkArea>);
+        let mut mi = MonitorInfo {
+            cb_size: std::mem::size_of::<MonitorInfo>() as u32,
+            monitor: Rect { left: 0, top: 0, right: 0, bottom: 0 },
+            work: Rect { left: 0, top: 0, right: 0, bottom: 0 },
+            flags: 0,
+        };
+        if GetMonitorInfoW(hmon, &mut mi) != 0 {
+            let w = (mi.work.right - mi.work.left).max(0) as u32;
+            let h = (mi.work.bottom - mi.work.top).max(0) as u32;
+            if w > 0 && h > 0 {
+                out.push(WorkArea {
+                    x: mi.work.left,
+                    y: mi.work.top,
+                    w,
+                    h,
+                    primary: (mi.flags & 1) != 0,
+                });
+            }
+        }
+        1
+    }
+
+    let mut areas: Vec<WorkArea> = Vec::new();
+    unsafe {
+        EnumDisplayMonitors(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            collect,
+            (&mut areas as *mut Vec<WorkArea>) as isize,
+        );
+        if areas.is_empty() {
+            let mut r = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+            // SPI_GETWORKAREA = 0x0030
+            if SystemParametersInfoW(0x0030, 0, (&mut r as *mut Rect).cast::<c_void>(), 0) != 0 {
+                let w = (r.right - r.left).max(1) as u32;
+                let h = (r.bottom - r.top).max(1) as u32;
+                areas.push(WorkArea { x: r.left, y: r.top, w, h, primary: true });
+            }
+        }
+    }
+    areas
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn window_work_areas(win: &tao::window::Window) -> Vec<WorkArea> {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = win;
+        collect_work_areas()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let primary = win.primary_monitor().map(|m| (m.position(), m.size()));
+        win.available_monitors()
+            .map(|m| {
+                let pos = m.position();
+                let size = m.size();
+                WorkArea {
+                    x: pos.x,
+                    y: pos.y,
+                    w: size.width,
+                    h: size.height,
+                    primary: primary == Some((pos, size)),
+                }
+            })
+            .collect()
+    }
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn restore_main_window_geometry(win: &tao::window::Window, data_dir: &Path) -> WinGeometry {
+    let saved = load_window_geometry(data_dir);
+    let scale = win.scale_factor();
+    let geom = resolve_window_geometry(saved, &window_work_areas(win), scale);
+    win.set_outer_position(tao::dpi::PhysicalPosition::new(geom.x, geom.y));
+    win.set_inner_size(tao::dpi::PhysicalSize::new(geom.w, geom.h));
+    if geom.maximized {
+        win.set_maximized(true);
+    }
+    geom
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn save_main_window_state(win: &tao::window::Window, data_dir: &Path, last: WinGeometry) {
+    let geom = if win.fullscreen().is_some() {
+        last
+    } else if win.is_maximized() {
+        WinGeometry { maximized: true, ..last }
+    } else if let (Ok(pos), size) = (win.outer_position(), win.inner_size()) {
+        WinGeometry { x: pos.x, y: pos.y, w: size.width, h: size.height, maximized: false }
+    } else {
+        WinGeometry { maximized: false, ..last }
+    };
+    save_window_geometry(data_dir, geom);
+}
+
+#[cfg(test)]
+mod geometry_tests {
+    use super::*;
+
+    fn area(x: i32, y: i32, w: u32, h: u32, primary: bool) -> WorkArea {
+        WorkArea { x, y, w, h, primary }
+    }
+
+    #[test]
+    fn defaults_center_on_primary() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let g = resolve_window_geometry(None, &areas, 1.0);
+        assert_eq!((g.w, g.h), (1280, 800));
+        assert_eq!((g.x, g.y), (320, 120));
+        assert!(!g.maximized);
+    }
+
+    #[test]
+    fn disconnected_monitor_falls_back_to_primary_center() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let saved = WinGeometry { x: 2600, y: 120, w: 1200, h: 760, maximized: false };
+        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
+        assert_eq!((g.w, g.h), (1200, 760));
+        assert_eq!((g.x, g.y), (360, 140));
+    }
+
+    #[test]
+    fn partially_offscreen_is_clamped_and_min_size_enforced() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let saved = WinGeometry { x: 1400, y: 600, w: 960, h: 600, maximized: false };
+        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
+        assert_eq!((g.w, g.h), (960, 600));
+        assert_eq!((g.x, g.y), (960, 440));
+    }
+
+    #[test]
+    fn dpi_scale_scales_min_and_default_sizes() {
+        let areas = [area(0, 0, 2880, 1620, true)];
+        let g = resolve_window_geometry(None, &areas, 1.5);
+        assert_eq!((g.w, g.h), (1920, 1200));
+        let saved = WinGeometry { x: 200, y: 100, w: 800, h: 400, maximized: true };
+        let g2 = resolve_window_geometry(Some(saved), &areas, 1.5);
+        assert_eq!((g2.w, g2.h), (1440, 900));
+        assert!(g2.maximized);
+    }
+}
+
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 #[derive(Debug)]
 enum PcEvent {
     OpenPlayer { url: String },
     ClosePlayer,
     WindowAction { is_player: bool, action: String },
+    Zoom { is_player: bool, factor: f64 },
     InstallUpdate { path: String },
 }
 
@@ -446,6 +788,7 @@ fn fast_exit_app(
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
+#[allow(clippy::result_large_err)]
 fn run_native_window(
     url: &str,
     data_dir: &Path,
@@ -466,12 +809,14 @@ fn run_native_window(
         .with_inner_size(LogicalSize::new(1280.0, 800.0))
         .with_min_inner_size(LogicalSize::new(960.0, 600.0))
         .with_decorations(false)
+        .with_visible(false)
         .with_theme(None)
         .build(&event_loop)
     {
         Ok(w) => w,
         Err(e) => return Err((format!("创建桌面窗口失败: {e}"), core)),
     };
+    let mut last_geom = restore_main_window_geometry(&main_win, &data_dir);
 
     let webview_dir = data_dir.join("webview");
     let _ = std::fs::create_dir_all(&webview_dir);
@@ -498,10 +843,19 @@ fn run_native_window(
                     }
                     Some("win") => {
                         if let Some(act) = v["action"].as_str() {
-                            let _ = ipc_proxy.send_event(PcEvent::WindowAction {
-                                is_player: false,
-                                action: act.to_string(),
-                            });
+                            if act == "zoom" {
+                                if let Some(f) = v["value"].as_f64() {
+                                    let _ = ipc_proxy.send_event(PcEvent::Zoom {
+                                        is_player: false,
+                                        factor: f,
+                                    });
+                                }
+                            } else {
+                                let _ = ipc_proxy.send_event(PcEvent::WindowAction {
+                                    is_player: false,
+                                    action: act.to_string(),
+                                });
+                            }
                         }
                     }
                     Some("installUpdate") => {
@@ -529,7 +883,11 @@ fn run_native_window(
         })
         .build(&main_win)
     {
-        Ok(wv) => wv,
+        Ok(wv) => {
+            main_win.set_visible(true);
+            main_win.set_focus();
+            wv
+        }
         Err(e) => return Err((format!("初始化桌面 WebView 失败: {e}"), core)),
     };
 
@@ -566,10 +924,19 @@ fn run_native_window(
                                     }
                                     Some("win") => {
                                         if let Some(act) = v["action"].as_str() {
-                                            let _ = close_proxy.send_event(PcEvent::WindowAction {
-                                                is_player: true,
-                                                action: act.to_string(),
-                                            });
+                                            if act == "zoom" {
+                                                if let Some(f) = v["value"].as_f64() {
+                                                    let _ = close_proxy.send_event(PcEvent::Zoom {
+                                                        is_player: true,
+                                                        factor: f,
+                                                    });
+                                                }
+                                            } else {
+                                                let _ = close_proxy.send_event(PcEvent::WindowAction {
+                                                    is_player: true,
+                                                    action: act.to_string(),
+                                                });
+                                            }
                                         }
                                     }
                                     _ => {}
@@ -585,6 +952,16 @@ fn run_native_window(
             Event::UserEvent(PcEvent::ClosePlayer) => {
                 fast_close_player(&mut player_slot, &main_wv);
             }
+            Event::UserEvent(PcEvent::Zoom { is_player, factor }) => {
+                let factor = factor.clamp(0.5, 2.0);
+                if is_player {
+                    if let Some((_, ref p_wv)) = player_slot {
+                        let _ = p_wv.zoom(factor);
+                    }
+                } else {
+                    let _ = main_wv.zoom(factor);
+                }
+            }
             Event::UserEvent(PcEvent::InstallUpdate { path }) => {
                 let updates_dir = data_dir.join("updates");
                 let target = PathBuf::from(&path);
@@ -595,6 +972,7 @@ fn run_native_window(
                     .map(|(base, p)| p.starts_with(&base) && p.is_file())
                     .unwrap_or(false);
                 if allowed {
+                    save_main_window_state(&main_win, &data_dir, last_geom);
                     // 先释放播放窗口、外部播放器与 Core 动态库句柄，避免安装程序覆盖文件时被占用
                     player_slot = None;
                     cleanup_native_players();
@@ -608,6 +986,7 @@ fn run_native_window(
                     if is_player {
                         fast_close_player(&mut player_slot, &main_wv);
                     } else {
+                        save_main_window_state(&main_win, &data_dir, last_geom);
                         fast_exit_app(&main_win, &main_wv, &mut player_slot, &mut core_slot);
                     }
                 } else {
@@ -655,15 +1034,34 @@ fn run_native_window(
                     }
                 }
             }
-            Event::WindowEvent {
-                window_id,
-                event: WindowEvent::CloseRequested,
-                ..
-            } => {
-                if player_slot.as_ref().is_some_and(|(w, _)| w.id() == window_id) {
+            Event::WindowEvent { window_id, event, .. } => {
+                if window_id == main_win.id() {
+                    match event {
+                        WindowEvent::CloseRequested => {
+                            save_main_window_state(&main_win, &data_dir, last_geom);
+                            fast_exit_app(&main_win, &main_wv, &mut player_slot, &mut core_slot);
+                        }
+                        WindowEvent::Moved(_) | WindowEvent::Resized(_)
+                            if main_win.fullscreen().is_none() && !main_win.is_maximized() =>
+                        {
+                            if let (Ok(pos), size) =
+                                (main_win.outer_position(), main_win.inner_size())
+                            {
+                                last_geom = WinGeometry {
+                                    x: pos.x,
+                                    y: pos.y,
+                                    w: size.width,
+                                    h: size.height,
+                                    maximized: false,
+                                };
+                            }
+                        }
+                        _ => {}
+                    }
+                } else if matches!(event, WindowEvent::CloseRequested)
+                    && player_slot.as_ref().is_some_and(|(w, _)| w.id() == window_id)
+                {
                     fast_close_player(&mut player_slot, &main_wv);
-                } else if window_id == main_win.id() {
-                    fast_exit_app(&main_win, &main_wv, &mut player_slot, &mut core_slot);
                 }
             }
             _ => {}
@@ -745,6 +1143,12 @@ fn main() {
         "standalonePlayer": use_native_win,
         "customTitlebar": use_native_win,
         "coreUpdate": true,
+        "hostKind": "pc",
+        "formFactor": "desktop",
+        "inputMode": "mouse_keyboard",
+        "multiWindow": true,
+        "pictureInPicture": false,
+        "lowMemory": false,
         "appVersion": env!("CARGO_PKG_VERSION")
     })
     .to_string();

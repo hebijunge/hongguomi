@@ -31,6 +31,6 @@ public final class UsageConsent {
         LinearLayout.LayoutParams agreeLp=Ui.lp(-2,Ui.dp(activity,46));agreeLp.leftMargin=Ui.dp(activity,16);actions.addView(agree,agreeLp);
         dialog.setContentView(content);ink.pengfei.lvguo.ui.Ui.popIn(content);dialog.setCancelable(false);dialog.setCanceledOnTouchOutside(false);
         dialog.setOnKeyListener((d,key,event)->{if(key!=KeyEvent.KEYCODE_BACK)return false;if(event.getAction()==KeyEvent.ACTION_UP){dialog.dismiss();activity.finish();}return true;});
-        dialog.show();Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setLayout(Math.min(Ui.dp(activity,560),activity.getResources().getDisplayMetrics().widthPixels-Ui.dp(activity,40)),-2);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.8f);}agree.requestFocus();
+        dialog.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);Window window=dialog.getWindow();if(window!=null){window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));window.setLayout(Math.min(Ui.dp(activity,560),activity.getResources().getDisplayMetrics().widthPixels-Ui.dp(activity,40)),-2);window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);window.setDimAmount(.8f);}agree.requestFocus();
     }
 }

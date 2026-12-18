@@ -284,4 +284,30 @@ public class HScrollRow extends HorizontalScrollView {
         // 行内左右到头时，把事件交回给容器（避免焦点卡死在行尾）
         return super.dispatchKeyEvent(e);
     }
+
+    // ------------------------------------------------------------ 滚轮（S3.2）
+    private long mLastWheelAt;
+    private float mWheelBoost = 1f;
+
+    /**
+     * 滚轮兜底：Activity 层 InputRouter 未消费时（如弹窗内的横向行）也能横向滚动，
+     * 纵向滚轮也用于横向移动并带连续滚动加速。
+     */
+    @Override
+    public boolean onGenericMotionEvent(android.view.MotionEvent ev) {
+        if (ev != null && ev.getActionMasked() == android.view.MotionEvent.ACTION_SCROLL) {
+            float v = ev.getAxisValue(android.view.MotionEvent.AXIS_VSCROLL);
+            float h = ev.getAxisValue(android.view.MotionEvent.AXIS_HSCROLL);
+            if (v != 0f || h != 0f) {
+                long now = android.os.SystemClock.uptimeMillis();
+                mWheelBoost = now - mLastWheelAt <= 180L ? Math.min(3.2f, mWheelBoost + 0.45f) : 1f;
+                mLastWheelAt = now;
+                int step = Math.max(48, Ui.dp(getContext(), 96));
+                int dx = Math.round((h != 0f ? h : -v) * step * mWheelBoost);
+                smoothScrollBy(dx, 0);
+                return true;
+            }
+        }
+        return super.onGenericMotionEvent(ev);
+    }
 }

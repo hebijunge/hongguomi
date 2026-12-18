@@ -53,7 +53,7 @@ public final class CommentsDialog {
         });
         more=Ui.action(activity,"继续加载",-1,false);more.setOnClickListener(v->load());panel.addView(more,Ui.lp(-1,Ui.dp(activity,44)));
         dialog.setOnDismissListener(d->{if(onDismiss!=null)onDismiss.run();});
-        dialog.setContentView(panel);ink.pengfei.lvguo.ui.Ui.popIn(panel);dialog.show();Window window=dialog.getWindow();if(window!=null){window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);window.getDecorView().setSystemUiVisibility(activity.getWindow().getDecorView().getSystemUiVisibility());window.setBackgroundDrawableResource(android.R.color.transparent);window.setGravity(Gravity.RIGHT);window.setLayout(Math.min(Ui.dp(activity,560),(int)(activity.getResources().getDisplayMetrics().widthPixels*.54f)),-1);}
+        dialog.setContentView(panel);ink.pengfei.lvguo.ui.Ui.popIn(panel);dialog.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);Window window=dialog.getWindow();if(window!=null){window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);window.getDecorView().setSystemUiVisibility(activity.getWindow().getDecorView().getSystemUiVisibility());window.setBackgroundDrawableResource(android.R.color.transparent);window.setGravity(Gravity.RIGHT);window.setLayout(Math.min(Ui.dp(activity,560),(int)(activity.getResources().getDisplayMetrics().widthPixels*.54f)),-1);}
         close.requestFocus();load();
     }
     private void load(){if(busy||!hasMore)return;busy=true;more.setText("正在加载…");

@@ -11,7 +11,7 @@ public final class TvDialog {
   LinearLayout actions=Ui.row(host);actions.setGravity(Gravity.RIGHT);LinearLayout.LayoutParams ap=Ui.lp(-1,-2);ap.topMargin=Ui.dp(host,24);panel.addView(actions,ap);
   TextView cancel=Ui.action(host,"取消",-1,false);cancel.setOnClickListener(v->d.dismiss());actions.addView(cancel,Ui.lp(-2,Ui.dp(host,46)));
   TextView ok=Ui.action(host,action,-1,false);ok.setOnClickListener(v->{d.dismiss();accept.run();});LinearLayout.LayoutParams op=Ui.lp(-2,Ui.dp(host,46));op.leftMargin=Ui.dp(host,18);actions.addView(ok,op);
-  d.setContentView(panel);Ui.popIn(panel);d.setCanceledOnTouchOutside(false);Ui.closeOnBack(d);d.show();
+  d.setContentView(panel);Ui.popIn(panel);d.setCanceledOnTouchOutside(false);Ui.closeOnBack(d);d.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(d);
   Window w=d.getWindow();if(w!=null){w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.setLayout(Math.min(Ui.dp(host,520),host.getResources().getDisplayMetrics().widthPixels-Ui.dp(host,40)),-2);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.55f);}
   cancel.setFocusableInTouchMode(true);cancel.requestFocus();cancel.post(cancel::requestFocus);
   return d;
@@ -46,7 +46,7 @@ public final class TvDialog {
   panel.addView(scroll,Ui.lp(-1,Math.min(maxH,Ui.dp(host,14+options.length*54))));
   d.setContentView(panel);Ui.popIn(panel);d.setCanceledOnTouchOutside(true);Ui.closeOnBack(d);
   d.setOnDismissListener(x->{if(!selectedOption[0]&&returnFocus!=null)returnFocus.post(returnFocus::requestFocus);});
-  d.show();
+  d.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(d);
   Window w=d.getWindow();if(w!=null){w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));w.setLayout(Math.min(Ui.dp(host,460),host.getResources().getDisplayMetrics().widthPixels-Ui.dp(host,40)),-2);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(.55f);}
   if(focus!=null){final View initialFocus=focus;initialFocus.setFocusableInTouchMode(true);initialFocus.requestFocus();initialFocus.post(initialFocus::requestFocus);}
   return d;

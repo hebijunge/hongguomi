@@ -95,6 +95,7 @@ public final class LoginPrompt {
             return true;
         });
         dialog.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);
 
         Window w = dialog.getWindow();
         if (w != null) {
@@ -104,6 +105,6 @@ public final class LoginPrompt {
             w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             w.setDimAmount(.65f);
         }
-        login.requestFocus();
+        skip.requestFocus();   // 默认焦点停在安全项「暂不登录」，不强制引导登录
     }
 }

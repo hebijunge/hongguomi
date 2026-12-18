@@ -159,7 +159,7 @@
   };
   try { LV.detectGpuCaps(); } catch (e) {}
   LV.loggedIn = false;
-  LV.caps = { desktop: false, download: false, nativePlayer: false, gpuShaders: false, standalonePlayer: false, customTitlebar: false, coreUpdate: false, coreVersion: '', appVersion: '', target: '' };
+  LV.caps = { desktop: false, download: false, nativePlayer: false, gpuShaders: false, standalonePlayer: false, customTitlebar: false, coreUpdate: false, hostKind: 'web', formFactor: 'web', inputMode: 'mouse_keyboard', multiWindow: false, pictureInPicture: false, lowMemory: false, coreVersion: '', appVersion: '', target: '' };
   LV.loadCaps = function () {
     return rawApi('/api/capabilities', {}).then(function (c) {
       if (c && typeof c === 'object') { LV.caps = Object.assign({}, LV.caps, c); if (!LV.FLAGS.mpv) { LV.caps.nativePlayer = false; LV.caps.mpvInstalled = false; } }

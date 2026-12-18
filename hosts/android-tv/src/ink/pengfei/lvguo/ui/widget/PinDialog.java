@@ -125,6 +125,7 @@ public final class PinDialog {
         d.setCanceledOnTouchOutside(false);   // 返回键走 Dialog 默认的取消
         d.setOnDismissListener(x -> { if (returnFocus != null) returnFocus.post(returnFocus::requestFocus); });
         d.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(d);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

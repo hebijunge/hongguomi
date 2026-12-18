@@ -363,9 +363,31 @@ public final class UpdateManager {
         POOL.execute(() -> {
             boolean ok = UpdateInstaller.sessionInstall(host, apk);
             if (!ok) {
-                MAIN.post(() -> safeToast(host, "无法调起系统安装器，请重新下载或使用 U 盘安装"));
+                MAIN.post(() -> showManualInstall(host, apk));
             }
         });
+    }
+
+    /**
+     * 鸿蒙 4.3 智慧屏等设备上系统安装器可能无法被拉起（或 PackageInstaller 会话没有确认界面）：
+     * 降级为「已下载，请手动安装」，给出安装包路径与文件管理/U 盘安装指引（S3.4）。
+     */
+    private static void showManualInstall(Activity host, File apk) {
+        try {
+            if (host == null || host.isFinishing() || host.isDestroyed() || apk == null) return;
+            String path = UpdateInstaller.manualApkPath(host, apk);
+            String msg = "已下载新版本安装包，但系统安装器未能自动拉起（常见于智慧屏 / 鸿蒙兼容层或未知来源安装受限）。\n\n"
+                    + "请手动安装：\n"
+                    + "1. 打开电视「文件管理」，进入下方目录找到 APK 安装；\n"
+                    + "2. 或把安装包拷到 U 盘 / 用华为分享传到电视后点击安装；\n"
+                    + "3. 若系统开启了「纯净模式」，请先退出，并允许本应用安装未知来源应用。\n\n"
+                    + "安装包路径：\n" + path;
+            new UpdateDialog(host, "已下载，请手动安装", msg, false, true, null,
+                    new UpdateDialog.Btn("关闭", false, null),
+                    new UpdateDialog.Btn("重试安装", true, () -> launchInstall(host, apk)));
+        } catch (Throwable ignored) {
+            safeToast(host, "已下载，请手动安装：无法调起系统安装器，请到文件管理安装");
+        }
     }
 
     /** 用户去系统设置里放行「安装未知应用」后回到应用：继续刚才的安装（未放行则清理残留状态）。 */

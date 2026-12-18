@@ -27,8 +27,8 @@ public final class FavoriteActions {
         final boolean[] handled={false};
         TextView cancel=Ui.action(activity,no,-1,false);cancel.setOnClickListener(v->{handled[0]=true;dialog.dismiss();if(decline!=null)decline.run();});actions.addView(cancel,Ui.lp(-2,Ui.dp(activity,46)));
         TextView ok=Ui.action(activity,yes,-1,true);ok.setFocusableInTouchMode(true);ok.setOnClickListener(v->{handled[0]=true;dialog.dismiss();accept.run();});LinearLayout.LayoutParams okLp=Ui.lp(-2,Ui.dp(activity,46));okLp.leftMargin=Ui.dp(activity,12);actions.addView(ok,okLp);
-        dialog.setContentView(content);ink.pengfei.lvguo.ui.Ui.popIn(content);dialog.setOnDismissListener(d->{if(!handled[0] && dismissed!=null)dismissed.run();});Ui.closeOnBack(dialog);dialog.show();
-        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));dialog.getWindow().setLayout(Math.min(Ui.dp(activity,520),activity.getResources().getDisplayMetrics().widthPixels-Ui.dp(activity,40)),-2);dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setDimAmount(.55f);}ok.requestFocus();
+        dialog.setContentView(content);ink.pengfei.lvguo.ui.Ui.popIn(content);dialog.setOnDismissListener(d->{if(!handled[0] && dismissed!=null)dismissed.run();});Ui.closeOnBack(dialog);dialog.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);
+        if(dialog.getWindow()!=null){dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));dialog.getWindow().setLayout(Math.min(Ui.dp(activity,520),activity.getResources().getDisplayMetrics().widthPixels-Ui.dp(activity,40)),-2);dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);dialog.getWindow().setDimAmount(.55f);}cancel.requestFocus();
     }
     public static void toggle(Activity activity,String id,String title,String cover,String vid,Runnable changed){
         if(Store.isFavorite(id)){Store.remove("fav",id);changed.run();return;}

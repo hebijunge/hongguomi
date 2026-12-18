@@ -153,6 +153,22 @@ final class UpdateInstaller {
         }
     }
 
+    /** 手动安装提示里展示的 APK 路径（优先给出外部私有目录副本，便于文件管理器找到）。 */
+    static String manualApkPath(Activity a, File apk) {
+        if (apk == null) return "";
+        String internal = apk.getAbsolutePath();
+        try {
+            File dir = a.getExternalFilesDir("updates");
+            if (dir != null) {
+                File out = new File(dir, apk.getName());
+                if (out.isFile() && out.length() == apk.length()) {
+                    return out.getAbsolutePath() + "\n" + internal;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return internal;
+    }
+
     /** 兜底：PackageInstaller 会话安装（设备没有可用的安装器 Activity 时，应在后台线程调用）。 */
     static boolean sessionInstall(Activity a, File apk) {
         try {

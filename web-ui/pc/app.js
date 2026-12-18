@@ -53,13 +53,13 @@
     if (typeof window.__lvFlushPlayer === 'function') { try { window.__lvFlushPlayer(); } catch (e) {} }
     releaseAllMediaElements();
   });
-  function sendWinAction(action) {
+  function sendWinAction(action, extra) {
     if (action === 'close') {
       if (typeof window.__lvFlushPlayer === 'function') { try { window.__lvFlushPlayer(); } catch (e) {} }
       releaseAllMediaElements();
     }
     if (hasNativeIpc()) {
-      try { window.ipc.postMessage(JSON.stringify({ type: 'win', action: action })); return true; } catch (e) { return false; }
+      try { window.ipc.postMessage(JSON.stringify(Object.assign({ type: 'win', action: action }, extra || {}))); return true; } catch (e) { return false; }
     }
     if (action === 'close') {
       try { window.close(); } catch (e) {}
@@ -70,6 +70,24 @@
     }
     return false;
   }
+  // Ctrl+滚轮缩放：PC 原生宿主走 WebView 缩放 IPC（wry/WebView2 默认关闭内置缩放热键）；
+  // 普通浏览器保留系统原生 Ctrl+滚轮缩放，不拦截。
+  var UI_ZOOM_MIN = 0.5, UI_ZOOM_MAX = 2;
+  function clampUiZoom(v) { v = Math.round((+v || 1) * 100) / 100; return Math.max(UI_ZOOM_MIN, Math.min(UI_ZOOM_MAX, v)); }
+  function currentUiZoom() { return clampUiZoom(LV.get('uiZoom') || 1); }
+  function isNativeZoomHost() { return hasNativeIpc() && !!(LV.caps && LV.caps.desktop); }
+  function applyUiZoom(v) {
+    var z = clampUiZoom(v);
+    LV.set('uiZoom', z);
+    if (hasNativeIpc()) sendWinAction('zoom', { value: z });
+    return z;
+  }
+  window.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey || e.defaultPrevented || !isNativeZoomHost()) return;
+    e.preventDefault();
+    var z = applyUiZoom(currentUiZoom() + (e.deltaY < 0 ? 0.1 : -0.1));
+    LV.toast('界面缩放 ' + Math.round(z * 100) + '%');
+  }, { passive: false });
   (function () {
     var tb = $('#topbar');
     if (!tb) return;
@@ -2913,7 +2931,7 @@
       }
       if (k === 'diag') return diagBody();
       if (k === 'look') return pick('theme', '主题', '', [['auto', '跟随系统'], ['light', '浅色'], ['dark', '深色']]);
-      if (k === 'keys') return '<div class="skeys">' + [['/', '搜索'], ['空格 / K', '播放 / 暂停'], ['← →', '后退 / 前进 10 秒'], ['↑ ↓', '上一集 / 下一集'], ['滚轮', '切换剧集'], ['F', '全屏'], ['M', '静音'], ['D', '弹幕开关'], ['T', '选集弹窗'], ['Esc', '关闭弹窗 / 退出播放']].map(function (x) { return '<div><span>' + x[1] + '</span><kbd>' + x[0] + '</kbd></div>'; }).join('') + '</div>';
+      if (k === 'keys') return '<div class="skeys">' + [['/', '搜索'], ['空格 / K', '播放 / 暂停'], ['← →', '后退 / 前进 10 秒'], ['Ctrl + ← →', '后退 / 前进 30 秒'], ['↑ ↓ / N / P', '上一集 / 下一集'], ['Ctrl + ↑ ↓', '音量 加 / 减'], ['C / X / Z', '倍速 加 / 减 / 重置 1×'], ['F / Alt + Enter', '全屏 / 退出全屏'], ['Ctrl + 滚轮', '缩放界面'], ['滚轮', '切换剧集（刷剧）'], ['M', '静音'], ['D', '弹幕开关'], ['T', '选集弹窗'], ['Esc', '关闭弹窗 / 退出播放']].map(function (x) { return '<div><span>' + x[1] + '</span><kbd>' + x[0] + '</kbd></div>'; }).join('') + '</div>';
       var appVer = LV.caps.appVersion || (appUpdate && appUpdate.currentVersion) || '';
       var verTxt = (appVer ? 'App ' + appVer + ' · ' : '') + (LV.caps.coreVersion ? ('Core ' + LV.caps.coreVersion + (LV.caps.target ? ' · ' + LV.caps.target : '')) : '简洁、轻量的短剧播放器');
       return row(brandName(), verTxt, '');
@@ -3515,7 +3533,7 @@
       '<button class="cbtn plain txt" data-a="cm" title="评论" aria-label="评论">评论</button>' +
       '<button class="cbtn plain" data-a="vol" title="音量 (M 静音)" aria-label="音量">' + ic('volume') + '</button>' +
       '<button class="cbtn plain" data-a="tools" title="更多设置" aria-label="更多设置">' + ic('more') + '</button>' +
-      '<button class="cbtn plain" data-a="full" title="全屏 (F)" aria-label="全屏">' + ic('full') + '</button></div></div></div>' +
+      '<button class="cbtn plain" data-a="full" title="全屏 (F / Alt+Enter)" aria-label="全屏">' + ic('full') + '</button></div></div></div>' +
       (feed ? '<div class="fd-bar"><i></i></div>' : '') +
       '<div class="dock-backdrop"><aside class="dock" role="dialog" aria-modal="true" aria-label="选集与评论"><div class="dh"><b class="dtitle">选集</b><button class="cbtn plain" data-a="dock" title="关闭 (Esc)" aria-label="关闭">' + ic('close') + '</button></div><div class="db"></div></aside></div>' +
             '<div class="cm-backdrop"><aside class="cmp" role="dialog" aria-modal="true" aria-label="评论"><div class="dh"><b class="dtitle">评论</b><span class="cm-total"></span><button class="cbtn plain" data-a="cm" title="关闭" aria-label="关闭">' + ic('close') + '</button></div><div class="cmb"></div><div class="cm-replyto" hidden><span></span><button type="button" data-cm-cancelreply title="取消回复" aria-label="取消回复">' + ic('close') + '</button></div><div class="cm-attach" hidden></div><div class="cm-emoji" hidden><div class="emoji-head"><b>表情</b><button type="button" class="emoji-close" data-cm-emoji-close title="关闭" aria-label="关闭">' + ic('close') + '</button></div><div class="emoji-grid"></div></div><form class="cm-form" autocomplete="off"><button type="button" class="cm-tool" data-cm-emoji title="表情" aria-label="表情">' + ic('emoji') + '</button><button type="button" class="cm-tool" data-cm-img title="图片" aria-label="图片">' + ic('image') + '</button><div class="inpwrap"><div class="cm-inp richinp is-empty" contenteditable="true" role="textbox" spellcheck="false" data-ph="写评论…" aria-label="写评论"></div></div><button class="cm-sub" type="submit">发送</button></form><input type="file" class="cm-file" accept="image/*" hidden><div class="cm-viewer" hidden><button type="button" class="cm-viewer-close" data-cm-viewer-close title="关闭预览" aria-label="关闭预览">' + ic('close') + '</button><img alt=""></div></aside></div>';
@@ -3553,7 +3571,7 @@
       if (rb) {
         rb.classList.toggle('on', Math.abs(r - 1) > 0.001);
         rb.textContent = Math.abs(r - 1) < 0.001 ? '倍速' : fmtRate(r);
-        rb.title = '倍速 · ' + fmtRate(r) + '（[ / ] 微调）';
+        rb.title = '倍速 · ' + fmtRate(r) + '（C / X 或 [ / ] 微调）';
         rb.setAttribute('aria-label', '倍速 ' + fmtRate(r));
       }
     }
@@ -5172,6 +5190,22 @@
       m.addEventListener('click', function (e) { e.stopPropagation(); if (e.target.closest('[data-vm]')) { v.muted = !v.muted || !v.volume; if (!v.volume) v.volume = .6; LV.set('muted', v.muted); sync(); } });
       popAt(m, 'vol', 90);
     }
+    function adjustVolume(delta) {
+      if (!v) return;
+      var base = v.muted ? 0 : v.volume;
+      var next = Math.max(0, Math.min(1, Math.round((base + delta) * 100) / 100));
+      v.muted = false; v.volume = next;
+      LV.set('volume', next); LV.set('muted', false);
+      volIcon();
+      var vm = $('.pmenu[data-k=vol]', el);
+      if (vm) {
+        var vi = $('input', vm), vem = $('em', vm), vbtn = $('.vm', vm);
+        if (vi) { vi.value = next; fillr(vi); }
+        if (vem) vem.textContent = Math.round(next * 100);
+        if (vbtn) vbtn.innerHTML = ic(next ? 'volume' : 'mute');
+      }
+      LV.toast('音量 ' + Math.round(next * 100) + '%');
+    }
     function dmPanel() {
       var had = $('.pmenu[data-k=dmset]', el); closePm(); if (had) return;
       var m = document.createElement('div'); m.className = 'pmenu dmp'; m.dataset.k = 'dmset';
@@ -5366,7 +5400,7 @@
       if (!fb) return;
       var f = isFull();
       fb.innerHTML = ic(f ? 'unfull' : 'full');
-      fb.title = f ? '退出全屏 (F)' : '全屏 (F)';
+      fb.title = f ? '退出全屏 (F / Alt+Enter)' : '全屏 (F / Alt+Enter)';
       fb.setAttribute('aria-label', f ? '退出全屏' : '全屏');
     }
     function exitFull() {
@@ -5570,6 +5604,8 @@
     var wheelLock = 0, wheelAcc = 0;
     el.addEventListener('wheel', function (e) {
       if (PL !== S) return;
+      // Ctrl+滚轮留给界面缩放（全局处理器/浏览器原生），不触发切集
+      if (e.ctrlKey) return;
       if (!el.classList.contains('idle')) showUI();
       if (hitIn(e, '.dock,.pmenu,.cmp,.dm-send,.dm-emoji-pop')) return;
       e.preventDefault(); var now = Date.now();
@@ -5596,15 +5632,28 @@
         return;
       }
       if ((/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range') || e.target.isContentEditable) return;
+      // Alt+Enter 全屏（与 F 等价）
+      if (e.altKey && (k === 'Enter' || k === 'NumpadEnter')) { e.preventDefault(); act('full'); return; }
       var epKey = k === 'ArrowUp' || k === 'ArrowDown' || k === 'n' || k === 'N' || k === 'p' || k === 'P';
       if (!epKey || !el.classList.contains('idle')) showUI();
-      if (k === ' ' || k === 'k' || k === 'K') { e.preventDefault(); act('toggle'); }
-      else if (k === 'ArrowRight') { e.preventDefault(); seek(10); }
-      else if (k === 'ArrowLeft') { e.preventDefault(); seek(-10); }
-      else if (k === 'ArrowUp') { e.preventDefault(); if (!e.repeat) { if (feed) feedStep(-1); else step(-1); } }
-      else if (k === 'ArrowDown') { e.preventDefault(); if (!e.repeat) { if (feed) feedStep(1); else step(1); } }
+      if ((k === ' ' || k === 'k' || k === 'K') && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); act('toggle'); }
+      else if (k === 'ArrowRight') { e.preventDefault(); seek(e.ctrlKey ? 30 : 10); }
+      else if (k === 'ArrowLeft') { e.preventDefault(); seek(e.ctrlKey ? -30 : -10); }
+      else if (k === 'ArrowUp') {
+        e.preventDefault();
+        if (e.ctrlKey) { adjustVolume(0.05); return; }
+        if (!e.repeat) { if (feed) feedStep(-1); else step(-1); }
+      }
+      else if (k === 'ArrowDown') {
+        e.preventDefault();
+        if (e.ctrlKey) { adjustVolume(-0.05); return; }
+        if (!e.repeat) { if (feed) feedStep(1); else step(1); }
+      }
       else if (k === 'n' || k === 'N') step(1); else if (k === 'p' || k === 'P') step(-1);
       else if (k === 'f' || k === 'F') act('full'); else if (k === 'm' || k === 'M') act('mute'); else if (k === 'd' || k === 'D') act('dm'); else if (k === 't' || k === 'T') act('dock'); else if (feed && (k === 'r' || k === 'R') && !e.repeat) act('frefresh');
+      else if (k === 'c' || k === 'C') { e.preventDefault(); if (!e.repeat) setRate((+LV.get('rate') || 1) + 0.25, true); }
+      else if (k === 'x' || k === 'X') { e.preventDefault(); if (!e.repeat) setRate((+LV.get('rate') || 1) - 0.25, true); }
+      else if (k === 'z' || k === 'Z') { e.preventDefault(); if (!e.repeat) setRate(1, true); }
       else if (k === '[') { e.preventDefault(); setRate((+LV.get('rate') || 1) - 0.25, true); }
       else if (k === ']') { e.preventDefault(); setRate((+LV.get('rate') || 1) + 0.25, true); }
     }
@@ -6084,6 +6133,7 @@
       if (winCtrls) winCtrls.hidden = !caps.customTitlebar;
       var brandTxt = $('#nav .brand span');
       if (brandTxt) brandTxt.innerHTML = '绿果<b>' + ((LV.caps && LV.caps.desktop) ? 'PC' : 'WEB') + '</b>';
+      $$('#tabs a').forEach(function (a) { var sp = $('span', a); if (sp && !a.title) a.title = sp.textContent.trim(); });
       if (!document.title || document.title === '绿果') document.title = brandName();
       var dlTab = $('#tabs [data-tab="downloads"]');
       if (dlTab) dlTab.hidden = !caps.download;
@@ -6106,6 +6156,7 @@
       await capsPromise;
     }
     checkCoreUpdateOnce();
+    if (hasNativeIpc()) { var bootZoom = currentUiZoom(); if (bootZoom !== 1) sendWinAction('zoom', { value: bootZoom }); }
     var prevLogged = !!me.loggedIn;
     try { me = await api('/api/me'); } catch (e) { me = { loggedIn: false }; }
     persist('me', me, 7 * 86400e3);
@@ -6123,6 +6174,7 @@
       await LV.loadCaps();
       document.documentElement.setAttribute('data-host', LV.caps.desktop ? 'pc' : 'web');
       document.documentElement.setAttribute('data-titlebar', LV.caps.customTitlebar ? '1' : '0');
+      if (hasNativeIpc()) { var bootZoom = currentUiZoom(); if (bootZoom !== 1) sendWinAction('zoom', { value: bootZoom }); }
     } catch (e) {}
     title('播放');
     openStandalonePlay();

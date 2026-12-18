@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """
-绿果 TV Android APK 构建脚本（minSdk 23 / targetSdk 28）。
+绿果 TV Android APK 构建脚本（minSdk 23 / targetSdk 30）。
 
 特点：
 1. 不依赖 Gradle 缓存环境，直接调用 Android SDK `aapt2` / `javac` / `d8` / `zipalign` / `apksigner`；
 2. 自动把跨架构编译产出的单文件核心 `lib/arm64-v8a/liblvguo_core.so` 与 `lib/armeabi-v7a/liblvguo_core.so`
    以 ZIP_STORED（不压缩 + zipalign 4K 页对齐）打入安装包；
-3. 支持本机调试与 GitHub Actions CI 无缝复用。
+3. 支持本机调试与 GitHub Actions CI 无缝复用；
+4. 签名显式开启 apksigner v1 + v2（兼容鸿蒙 4.3 / 老 Android TV 盒子，S3.4）；
+5. targetSdk 30：与鸿蒙 4.3 智慧屏兼容经验对齐（targetSdk 28 在新系统上可能遇到
+   解析/安装限制）。升级审计：仅使用应用私有目录（getFilesDir / getExternalFilesDir），
+   不申请存储权限、不调用 resolveActivity/queryIntentActivities（无需 <queries>），
+   安装引导均为隐式 Intent 直接 startActivity，Android 11 行为变更无破坏点。
 """
 
 import argparse
@@ -174,7 +179,7 @@ def main():
         "-I", platform_jar,
         "--java", build_dir / "gen",
         "--min-sdk-version", "23",
-        "--target-sdk-version", "28",
+        "--target-sdk-version", "30",
         "--version-code", str(args.version_code),
         "--version-name", args.version_name,
         *compiled_libraries,
@@ -245,6 +250,8 @@ def main():
         "-Xmx256m", "-XX:MaxMetaspaceSize=128m", "-XX:CompressedClassSpaceSize=64m", "-XX:+UseSerialGC",
         "-jar", bt / "lib/apksigner.jar",
         "sign",
+        "--v1-signing-enabled", "true",
+        "--v2-signing-enabled", "true",
         "--ks", keystore,
         "--ks-pass", f"pass:{store_pass}",
         "--key-pass", f"pass:{key_pass}",

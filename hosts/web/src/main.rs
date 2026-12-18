@@ -244,6 +244,12 @@ fn main() {
         "nativePlayer": false,
         "gpuShaders": false,
         "coreUpdate": true,
+        "hostKind": "web",
+        "formFactor": "web",
+        "inputMode": "mouse_keyboard",
+        "multiWindow": false,
+        "pictureInPicture": false,
+        "lowMemory": false,
         "appVersion": env!("CARGO_PKG_VERSION")
     })
     .to_string();

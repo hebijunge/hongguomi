@@ -80,6 +80,7 @@ final class UpdateDialog {
         }
         dialog.setOnDismissListener(d -> { if (onClose != null) onClose.run(); });
         dialog.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);
         Window w = dialog.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

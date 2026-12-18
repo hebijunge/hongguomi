@@ -180,6 +180,7 @@ public final class ResumePrompt {
         d.setContentView(panel);ink.pengfei.lvguo.ui.Ui.popIn(panel);
         Ui.closeOnBack(d);
         d.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(d);
         Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

@@ -96,6 +96,7 @@ public class RootActivity extends ink.pengfei.lvguo.PlaybackHostActivity {
     private final Page[] mPages = new Page[TAB_FEED + 1];
     private final Map<HorizontalScrollView, WeakReference<View>> mHorizontalFocus = new WeakHashMap<>();
     private final Map<Page, WeakReference<View>> mPageFocus = new WeakHashMap<>();
+    private final Map<Page, Runnable> mPageScroll = new WeakHashMap<>();
     private int mCur = -1;
     /** 搜索页键盘设置改过：下次进搜索页时重建页面。 */
     private boolean mSearchDirty;
@@ -537,7 +538,10 @@ public class RootActivity extends ink.pengfei.lvguo.PlaybackHostActivity {
         }
         if (index == mCur && !force) return;
         boolean leavingFeed=mCur==TAB_FEED;
-        if (mCur >= 0 && mPages[mCur] != null) mPages[mCur].onHide();
+        if (mCur >= 0 && mPages[mCur] != null) {
+            try { mPageScroll.put(mPages[mCur], mPages[mCur].rememberScroll()); } catch (Throwable ignored) {}
+            mPages[mCur].onHide();
+        }
         mCur = index;
         applyContentInset();
         if (mCoverBackdrop != null) mCoverBackdrop.setHero(index == TAB_HOME);
@@ -566,8 +570,32 @@ public class RootActivity extends ink.pengfei.lvguo.PlaybackHostActivity {
         if (!force && index != TAB_FEED && !leavingFeed) Ui.enter(p.root, 0, 14, 220);   // 切换页面：轻微上浮淡入
         p.onShow();
         if (force) p.focusFirst();   // 强制重进（换页/换主题）时把焦点落到新页面
+        else restorePageState(p);    // 切回已访问过的页面：恢复上次焦点与滚动位置（S3.3）
         NavItem nav = navItem(index);
         if (nav != null) p.bindNav(nav.box.getId());
+    }
+
+    /** 页面级焦点/滚动记忆（S3.3）：切回页面时恢复最后焦点视图与滚动位置。 */
+    private void restorePageState(Page p) {
+        if (p == null || p.root == null) return;
+        Runnable restore = mPageScroll.remove(p);
+        if (restore != null) {
+            restore.run();
+            p.root.post(restore);
+        }
+        if (mCur == TAB_FEED) return;
+        WeakReference<View> reference = mPageFocus.get(p);
+        View remembered = reference == null ? null : reference.get();
+        if (remembered != null && remembered.isAttachedToWindow()
+                && isDescendant(p.root, remembered)
+                && remembered.getVisibility() == View.VISIBLE && remembered.isFocusable()) {
+            if (remembered.requestFocus()) {
+                p.root.postDelayed(() -> {
+                    if (remembered.isAttachedToWindow() && remembered.hasFocus())
+                        remembered.requestRectangleOnScreen(new android.graphics.Rect(0, 0, remembered.getWidth(), remembered.getHeight()), false);
+                }, 60);
+            }
+        }
     }
 
     /** 卡片剧名行数变化后调用：丢弃除当前页外的已缓存页面，下次进入时按新行数重建（当前设置页不刷新、不闪屏）。 */
@@ -949,6 +977,8 @@ public class RootActivity extends ink.pengfei.lvguo.PlaybackHostActivity {
 
     private long backDownTime=-1;
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        ink.pengfei.lvguo.ui.PointerProbe.logKey("rootKey", event);
+        ink.pengfei.lvguo.ui.InputRouter.onKeyEvent(event);
         if(mRoot==null)return super.dispatchKeyEvent(event);
         if(event.getKeyCode()==KeyEvent.KEYCODE_BACK){
             if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)backDownTime=event.getDownTime();

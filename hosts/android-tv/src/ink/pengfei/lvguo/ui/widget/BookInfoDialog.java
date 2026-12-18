@@ -125,6 +125,7 @@ public final class BookInfoDialog {
         });
         dialog.setContentView(panel);
         dialog.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);
         Window window = dialog.getWindow();
         if (window != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);

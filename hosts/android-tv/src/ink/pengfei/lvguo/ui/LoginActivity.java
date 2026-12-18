@@ -97,10 +97,30 @@ public class LoginActivity extends Activity {
         if (!addAccount && Session.loggedIn()) { finishToApp(); return; }
         Ui.adaptScreen(this);
         Ui.applyTheme(this);
+        ink.pengfei.lvguo.ui.InputRouter.install(this);
+        ink.pengfei.lvguo.ui.PointerProbe.attachDecorHover(this);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.BG));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(buildUi());
         reportStartupDrawn();
+    }
+
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        ink.pengfei.lvguo.ui.PointerProbe.log("loginTouch", ev);
+        ink.pengfei.lvguo.ui.InputRouter.beforeDispatchTouch(this, ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent ev) {
+        ink.pengfei.lvguo.ui.PointerProbe.log("loginGeneric", ev);
+        if (ink.pengfei.lvguo.ui.InputRouter.beforeDispatchGenericMotion(this, ev)) return true;
+        return super.dispatchGenericMotionEvent(ev);
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent ev) {
+        ink.pengfei.lvguo.ui.PointerProbe.logKey("loginKey", ev);
+        ink.pengfei.lvguo.ui.InputRouter.onKeyEvent(ev);
+        return super.dispatchKeyEvent(ev);
     }
 
     @Override public void onConfigurationChanged(android.content.res.Configuration newConfig) {
@@ -760,6 +780,7 @@ public class LoginActivity extends Activity {
         Ui.closeOnBack(d);
         d.setOnDismissListener(x -> { if (!picked[0] && countryBtn != null) countryBtn.post(countryBtn::requestFocus); });
         d.show();
+        ink.pengfei.lvguo.ui.InputRouter.attachDialog(d);
         android.view.Window w = d.getWindow();
         if (w != null) {
             w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));

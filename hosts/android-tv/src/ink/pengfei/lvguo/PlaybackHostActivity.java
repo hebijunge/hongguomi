@@ -26,7 +26,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** TV playback with bounded streaming buffers and one episode of opening-data lookahead. */
-public class PlaybackHostActivity extends Activity implements SurfaceHolder.Callback,TextureView.SurfaceTextureListener {
+public class PlaybackHostActivity extends Activity implements SurfaceHolder.Callback,TextureView.SurfaceTextureListener,ink.pengfei.lvguo.ui.InputRouter.PointerScrollHandler {
     public static final String EXTRA_SERIES="series_id", EXTRA_INDEX="index",
             EXTRA_TITLE="title", EXTRA_COVER="cover", EXTRA_VID="vid", EXTRA_EPISODE_NO="episode_no";
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -156,6 +156,8 @@ public class PlaybackHostActivity extends Activity implements SurfaceHolder.Call
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         Ui.adaptScreen(this);
+        ink.pengfei.lvguo.ui.InputRouter.install(this);
+        ink.pengfei.lvguo.ui.PointerProbe.attachDecorHover(this);
         if (isEmbeddedPlaybackHost()) return;
         if(ink.pengfei.lvguo.care.RestMode.enforce(this))return;
         initializePlayback(getIntent(),false);
@@ -267,6 +269,7 @@ public class PlaybackHostActivity extends Activity implements SurfaceHolder.Call
         time=text("00:00",13,0xE6FFFFFF,true);time.setFontFeatureSettings("tnum");time.setMinWidth(dp(52));
         if(!feedMode)progressRow.addView(time);
         timeline=new ink.pengfei.lvguo.ui.widget.ProgressTrack(this);timeline.setMax(1000);timeline.setId(View.generateViewId());
+        attachTimelineTouch();
         LinearLayout.LayoutParams tl=Ui.lp(0,dp(20),1);tl.leftMargin=dp(10);tl.rightMargin=dp(10);
         if(feedMode)progressRow.addView(new View(this),Ui.lp(0,1,1f));
         else progressRow.addView(timeline,tl);
@@ -481,7 +484,7 @@ public class PlaybackHostActivity extends Activity implements SurfaceHolder.Call
     }
     private void scheduleHide() {
         ui.removeCallbacks(hideTask);
-        if(chromeVisible && !overlayOpen()) ui.postDelayed(hideTask,4500);
+        if(chromeVisible && !overlayOpen()) ui.postDelayed(hideTask,4000);
     }
     private void hideChrome() {
         chromeVisible=false; ui.removeCallbacks(hideTask);
@@ -1853,7 +1856,7 @@ public class PlaybackHostActivity extends Activity implements SurfaceHolder.Call
             LinearLayout.LayoutParams lp=Ui.lp(-1,dp(50));lp.bottomMargin=dp(4);list.addView(row,lp);buttons.add(row);
         }
         dialog.setOnDismissListener(d->{if(settingsDialog==dialog)settingsDialog=null;if(!destroyed)restoreChrome(visibleBefore,focusedBefore);});
-        dialog.setContentView(panel);ink.pengfei.lvguo.ui.Ui.popIn(panel);dialog.show();Window w=dialog.getWindow();
+        dialog.setContentView(panel);ink.pengfei.lvguo.ui.Ui.popIn(panel);dialog.show();ink.pengfei.lvguo.ui.InputRouter.attachDialog(dialog);Window w=dialog.getWindow();
         if(w!=null){w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);w.getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility());w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(Math.min(dp(440),root.getWidth()-dp(48)),Math.min(root.getHeight()-dp(48),dp(80+(hint==null||hint.isEmpty()?0:44)+items.size()*56)));}
         if(!buttons.isEmpty()){final View init=buttons.get(Math.max(0,Math.min(focus,buttons.size()-1)));init.setFocusableInTouchMode(true);init.requestFocus();init.post(init::requestFocus);}
     }
@@ -2657,10 +2660,124 @@ public class PlaybackHostActivity extends Activity implements SurfaceHolder.Call
         return focused==centerToggle || focused!=null && controls.contains(focused);
     }
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
+        ink.pengfei.lvguo.ui.PointerProbe.log("touch",event);
+        ink.pengfei.lvguo.ui.InputRouter.beforeDispatchTouch(this,event);
         if(feedMode && !feedMasked && (!isEmbeddedPlaybackHost() || embeddedActive) && event.getActionMasked()==android.view.MotionEvent.ACTION_DOWN)showFeedInfo();
         return super.dispatchTouchEvent(event);
     }
+    /** 指针 hover / 滚轮入口：探针 + InputRouter（hover 高亮、点击焦点同步、ACTION_SCROLL 分发）。 */
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event){
+        ink.pengfei.lvguo.ui.PointerProbe.log("generic",event);
+        try{
+            int action=event.getActionMasked();
+            if(action==android.view.MotionEvent.ACTION_HOVER_MOVE || action==android.view.MotionEvent.ACTION_HOVER_ENTER)handlePointerHover();
+        }catch(Throwable ignored){}
+        if(ink.pengfei.lvguo.ui.InputRouter.beforeDispatchGenericMotion(this,event))return true;
+        return super.dispatchGenericMotionEvent(event);
+    }
+    /** 指针移动到播放画面/控制条：不抢焦点，只把 HUD 呼出并重置 4s 空闲隐藏计时。 */
+    private void handlePointerHover(){
+        if(root==null)return;
+        if(isEmbeddedPlaybackHost() && !root.isShown())return;
+        if(feedMode && feedMasked)return;
+        if(errorVisible() || overlayOpen() || isEpisodeOpen() || commentsOpen)return;
+        if(feedMode && !feedMasked){
+            if(!chromeVisible && !overlayOpen()){showChrome();scheduleHide();}
+            return;
+        }
+        if(!chromeVisible){showChrome();scheduleHide();}
+        else scheduleHide();
+    }
+    /** 进度条指针点击/拖动：DOWN/MOVE 预览（seekPreview），UP 提交 seek，CANCEL 还原。 */
+    private void attachTimelineTouch(){
+        timeline.setOnTouchListener((v,ev)->{
+            int action=ev.getActionMasked();
+            try{
+                if(action==android.view.MotionEvent.ACTION_DOWN){
+                    int duration=playbackDuration();
+                    if(duration<=0)return false;
+                    if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(true);
+                    ui.removeCallbacks(hideTask);
+                    timeline.setActive(true);
+                    updateTimelineScrub(v,ev.getX(),duration);
+                    return true;
+                }
+                if(action==android.view.MotionEvent.ACTION_MOVE){
+                    int duration=playbackDuration();
+                    if(duration>0 && seekPreview>=0)updateTimelineScrub(v,ev.getX(),duration);
+                    return true;
+                }
+                if(action==android.view.MotionEvent.ACTION_UP){
+                    if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(false);
+                    if(seekPreview>=0)commitPendingSeek();
+                    scheduleHide();
+                    return true;
+                }
+                if(action==android.view.MotionEvent.ACTION_CANCEL){
+                    if(v.getParent()!=null)v.getParent().requestDisallowInterceptTouchEvent(false);
+                    seekPreview=-1;ui.removeCallbacks(commitSeek);timeline.setActive(false);readyHint.setText("");
+                    scheduleHide();
+                    return true;
+                }
+            }catch(Throwable ignored){}
+            return false;
+        });
+    }
+    private int playbackDuration(){
+        try{
+            if(prepared && player!=null){int d=player.getDuration();if(d>0)return d;}
+        }catch(IllegalStateException ignored){}
+        return lastKnownDuration;
+    }
+    private void updateTimelineScrub(View v,float x,int duration){
+        if(duration<=0)return;
+        float pad=Ui.dp(v,6);
+        float usable=Math.max(1f,v.getWidth()-pad*2f);
+        float frac=Math.max(0f,Math.min(1f,(x-pad)/usable));
+        int target=Math.max(0,Math.min(Math.max(0,duration-300),(int)(frac*duration)));
+        seekPreview=target;
+        timeline.setProgress((int)(target*1000L/Math.max(1,duration)));
+        setTimes(target,duration);
+        readyHint.setText("松手跳转 "+formatTime(target));
+        ui.removeCallbacks(commitSeek);
+    }
+    /** 滚轮：不破坏原有方向键逻辑，只补充指针/滚轮操作路径。 */
+    @Override public boolean onPointerScroll(android.view.MotionEvent ev,float rawX,float rawY){
+        float v=ev.getAxisValue(android.view.MotionEvent.AXIS_VSCROLL);
+        float h=ev.getAxisValue(android.view.MotionEvent.AXIS_HSCROLL);
+        if(v==0f && h==0f)return false;
+        if(isEmbeddedPlaybackHost() && (root==null || !root.isShown()))return false;
+        if(errorVisible())return true;
+        if(isQuickBarOpen()){
+            int dx=Math.round(-(h!=0f?h:v)*dp(96));
+            if(quickStripScroll!=null)quickStripScroll.smoothScrollBy(dx,0);
+            return true;
+        }
+        if(isEpisodeOpen()){
+            if(keypad!=null)return true;   // 输入集数键盘：不滚动
+            return false;                  // 交给 InputRouter 通用逻辑滚 GridView / 横向季、分段栏
+        }
+        if(feedMode && feedMasked)return false;
+        if(feedMode && !feedMasked){
+            if(!chromeVisible && !overlayOpen()){showChrome();scheduleHide();}
+            else scheduleHide();
+            return true;
+        }
+        if(!chromeVisible){
+            showChrome();
+            scheduleHide();
+            return true;
+        }
+        float d=v!=0f?v:h;
+        if(d!=0f){
+            seekBy(d<0f?10000:-10000);
+            scheduleHide();
+        }
+        return true;
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent event){
+        ink.pengfei.lvguo.ui.PointerProbe.logKey("key",event);
+        ink.pengfei.lvguo.ui.InputRouter.onKeyEvent(event);
         if(isEmbeddedPlaybackHost())return super.dispatchKeyEvent(event);
         return playbackKey(event)||super.dispatchKeyEvent(event);
     }
