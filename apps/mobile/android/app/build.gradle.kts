@@ -7,6 +7,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val flutterTargetPlatforms = (project.findProperty("target-platform") as? String)
+    ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+val lvguoSelectedAbis: List<String> = if (flutterTargetPlatforms.isEmpty()) {
+    listOf("arm64-v8a", "armeabi-v7a")
+} else {
+    buildList {
+        if (flutterTargetPlatforms.any { it.contains("arm64", ignoreCase = true) }) add("arm64-v8a")
+        if (flutterTargetPlatforms.any { it.equals("android-arm", ignoreCase = true) || it.endsWith("-arm") }) add("armeabi-v7a")
+        if (flutterTargetPlatforms.any { it.contains("x64", ignoreCase = true) }) add("x86_64")
+    }.ifEmpty { listOf("arm64-v8a", "armeabi-v7a") }
+}
+
 android {
     namespace = "com.hongguomi.ajun"
     compileSdk = 36
@@ -29,6 +41,9 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk {
+            abiFilters.addAll(lvguoSelectedAbis)
+        }
     }
 
     flavorDimensions += "form"
@@ -44,6 +59,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            excludes += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+                .filterNot { it in lvguoSelectedAbis }
+                .map { "lib/$it/**" }
         }
     }
 

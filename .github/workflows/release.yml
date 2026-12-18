@@ -621,18 +621,21 @@ jobs:
             echo "${KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
             export LVGUO_KEYSTORE="${RUNNER_TEMP}/release.keystore"
           fi
-          flutter build apk --release --flavor mobile
-          flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car
           mkdir -p ../../out/flutter
-          cp build/app/outputs/flutter-apk/app-mobile-release.apk "../../out/flutter/HongguomiMobile-${VER}.apk"
-          cp build/app/outputs/flutter-apk/app-car-release.apk "../../out/flutter/HongguomiCar-${VER}.apk"
+          for abi in arm64-v8a armeabi-v7a; do
+            if [[ "$abi" == "arm64-v8a" ]]; then TP=android-arm64; else TP=android-arm; fi
+            flutter build apk --release --flavor mobile --target-platform "$TP"
+            cp build/app/outputs/flutter-apk/app-mobile-release.apk "../../out/flutter/HongguomiMobile-${VER}-${abi}.apk"
+            flutter build apk --release --flavor car --target-platform "$TP" --dart-define=LVGUO_FORM_FACTOR=car
+            cp build/app/outputs/flutter-apk/app-car-release.apk "../../out/flutter/HongguomiCar-${VER}-${abi}.apk"
+          done
       - uses: actions/upload-artifact@v7
         with:
-          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}.apk
+          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-*.apk
           archive: false
       - uses: actions/upload-artifact@v7
         with:
-          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}.apk
+          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-*.apk
           archive: false
 
   summary:
@@ -662,8 +665,8 @@ jobs:
               echo "| 文件名 | 适用平台与用途 | 说明 |"
               echo "| --- | --- | --- |"
               echo "| \`HongguomiTV-${VER}.zip\` | Android 手机 / 电视（64/32 位通用） | 内含 \`HongguomiTV-${VER}.apk\` 与 \`使用说明.txt\`，同时支持 \`arm64-v8a\` 与 \`armeabi-v7a\` |"
-              echo "| \`HongguomiMobile-${VER}.apk\` | Android 手机 / 平板（Flutter） | 内含 arm64-v8a 核心，支持横竖屏/分屏/PiP |"
-              echo "| \`HongguomiCar-${VER}.apk\` | Android 车机（Flutter car flavor） | 可共存安装，大触控/车机布局/夜间深色 |"
+              echo "| \`HongguomiMobile-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 手机 / 平板（按 ABI 拆分） | 单 ABI 包，体积更小，支持横竖屏/分屏/PiP |"
+              echo "| \`HongguomiCar-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 车机（按 ABI 拆分） | 同包名 com.hongguomi.ajun，大触控/车机布局/夜间深色 |"
               echo "| \`HongguomiPC-${VER}-win.zip\` | Windows 64/32 位统一安装包 | 内含 \`HongguomiPC-Setup-${VER}-win.exe\` 与 \`使用说明.txt\`，避开浏览器裸 exe 拦截 |"
               echo "| \`HongguomiPC-${VER}-macOS.zip\` | macOS Universal 通用镜像包 | 内含 \`HongguomiPC-${VER}-macOS.dmg\` 与 \`使用说明.txt\`（M 系 + Intel） |"
               echo "| \`hongguomi-web-${VER}-macos.tar.gz\` | macOS Web 服务端通用包 | 内含 \`hongguomi-web\`、\`liblvguo_core.dylib\` 与 \`使用说明.txt\` |"
@@ -710,8 +713,10 @@ jobs:
           if [[ "$KIND" == "ui" ]]; then
             find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.zip" -o -name "HongguomiMobile-*.apk" -o -name "HongguomiCar-*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
             test -f "release-assets/HongguomiTV-${VER}.zip"
-            test -f "release-assets/HongguomiMobile-${VER}.apk"
-            test -f "release-assets/HongguomiCar-${VER}.apk"
+            test -f "release-assets/HongguomiMobile-${VER}-arm64-v8a.apk"
+            test -f "release-assets/HongguomiMobile-${VER}-armeabi-v7a.apk"
+            test -f "release-assets/HongguomiCar-${VER}-arm64-v8a.apk"
+            test -f "release-assets/HongguomiCar-${VER}-armeabi-v7a.apk"
             test -f "release-assets/HongguomiPC-${VER}-win.zip"
             test -f "release-assets/HongguomiPC-${VER}-macOS.zip"
             test -f "release-assets/hongguomi-web-${VER}-macos.tar.gz"
@@ -741,8 +746,8 @@ jobs:
           ### 附件说明
 
           - **Android / TV（64 / 32 位全架构）**：\`HongguomiTV-${VER}.zip\`
-          - **Android 手机 / 平板**：\`HongguomiMobile-${VER}.apk\`（Flutter 宿主，arm64-v8a）
-          - **Android 车机**：\`HongguomiCar-${VER}.apk\`（与手机版可共存，大触控 / 车机布局）
+          - **Android 手机 / 平板**：\`HongguomiMobile-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（按 ABI 拆分）
+          - **Android 车机**：\`HongguomiCar-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（同包名，大触控 / 车机布局）
           - **Windows（64 / 32 位通用）**：\`HongguomiPC-${VER}-win.zip\`（含安装向导） / \`hongguomi-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`HongguomiPC-${VER}-macOS.zip\` / \`hongguomi-web-${VER}-macos.tar.gz\`
           - **Linux（x86_64 / x86 / arm64 / armv7）**：\`HongguomiPC-${VER}-linux-*.tar.gz\` / \`hongguomi-web-${VER}-linux-*.tar.gz\`

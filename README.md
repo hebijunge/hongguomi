@@ -118,8 +118,11 @@ cargo test --workspace --lib
 # Flutter（手机 / 平板 / 车机）
 cd apps/mobile
 flutter pub get && flutter analyze && flutter test
-flutter build apk --release --flavor mobile                                   # 红果迷（手机/平板）
-flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car # 红果迷（车机）
+# 按 ABI 拆分构建（--target-platform android-arm64 / android-arm）
+flutter build apk --release --flavor mobile --target-platform android-arm64
+flutter build apk --release --flavor mobile --target-platform android-arm
+flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car --target-platform android-arm64
+flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car --target-platform android-arm
 
 # Android TV / 智慧屏 APK（需先交叉编译 arm64/armv7 liblvguo_core.so）
 cargo build -p lvguo-core --release --target aarch64-linux-android
