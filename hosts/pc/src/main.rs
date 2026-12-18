@@ -364,6 +364,7 @@ fn cleanup_native_players() {
 
 /// 主窗口几何（物理像素）与最大化状态，持久化到 `<dataDir>/pc.window.json`。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 struct WinGeometry {
     x: i32,
     y: i32,
@@ -374,6 +375,7 @@ struct WinGeometry {
 
 /// 显示器工作区（物理像素）；`primary` 标记主屏。
 #[derive(Clone, Copy, Debug)]
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 struct WorkArea {
     x: i32,
     y: i32,
@@ -383,11 +385,16 @@ struct WorkArea {
 }
 
 /// 最小逻辑窗口尺寸（CSS/逻辑像素，按当前显示器 DPI 换算为物理像素校验）。
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 const MIN_WIN_W: u32 = 960;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 const MIN_WIN_H: u32 = 600;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 const DEFAULT_WIN_W: u32 = 1280;
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 const DEFAULT_WIN_H: u32 = 800;
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn load_window_geometry(data_dir: &Path) -> Option<WinGeometry> {
     let text = std::fs::read_to_string(data_dir.join("pc.window.json")).ok()?;
     let v: Value = serde_json::from_str(&text).ok()?;
@@ -407,6 +414,7 @@ fn load_window_geometry(data_dir: &Path) -> Option<WinGeometry> {
     })
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn save_window_geometry(data_dir: &Path, geom: WinGeometry) {
     let _ = std::fs::create_dir_all(data_dir);
     let body = json!({
@@ -423,6 +431,7 @@ fn save_window_geometry(data_dir: &Path, geom: WinGeometry) {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn min_size_physical(scale: f64) -> (u32, u32) {
     let s = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
     (
@@ -431,6 +440,7 @@ fn min_size_physical(scale: f64) -> (u32, u32) {
     )
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn centered_geometry(w: u32, h: u32, area: &WorkArea, maximized: bool) -> WinGeometry {
     let cw = w.max(1).min(area.w.max(1));
     let ch = h.max(1).min(area.h.max(1));
@@ -443,6 +453,7 @@ fn centered_geometry(w: u32, h: u32, area: &WorkArea, maximized: bool) -> WinGeo
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn intersect_area(geom: &WinGeometry, area: &WorkArea) -> i64 {
     let ax = i64::from(area.x);
     let ay = i64::from(area.y);
@@ -458,6 +469,7 @@ fn intersect_area(geom: &WinGeometry, area: &WorkArea) -> i64 {
 }
 
 /// 恢复窗口前用当前显示器工作区校验：越界/显示器断开 -> 回退主屏居中；部分越界 -> 约束到工作区内。
+#[cfg(any(target_os = "windows", target_os = "macos"))]
 fn resolve_window_geometry(saved: Option<WinGeometry>, areas: &[WorkArea], scale: f64) -> WinGeometry {
     let (min_w, min_h) = min_size_physical(scale);
     let Some(primary) = areas
@@ -656,52 +668,6 @@ fn save_main_window_state(win: &tao::window::Window, data_dir: &Path, last: WinG
     save_window_geometry(data_dir, geom);
 }
 
-#[cfg(test)]
-mod geometry_tests {
-    use super::*;
-
-    fn area(x: i32, y: i32, w: u32, h: u32, primary: bool) -> WorkArea {
-        WorkArea { x, y, w, h, primary }
-    }
-
-    #[test]
-    fn defaults_center_on_primary() {
-        let areas = [area(0, 0, 1920, 1040, true)];
-        let g = resolve_window_geometry(None, &areas, 1.0);
-        assert_eq!((g.w, g.h), (1280, 800));
-        assert_eq!((g.x, g.y), (320, 120));
-        assert!(!g.maximized);
-    }
-
-    #[test]
-    fn disconnected_monitor_falls_back_to_primary_center() {
-        let areas = [area(0, 0, 1920, 1040, true)];
-        let saved = WinGeometry { x: 2600, y: 120, w: 1200, h: 760, maximized: false };
-        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
-        assert_eq!((g.w, g.h), (1200, 760));
-        assert_eq!((g.x, g.y), (360, 140));
-    }
-
-    #[test]
-    fn partially_offscreen_is_clamped_and_min_size_enforced() {
-        let areas = [area(0, 0, 1920, 1040, true)];
-        let saved = WinGeometry { x: 1400, y: 600, w: 960, h: 600, maximized: false };
-        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
-        assert_eq!((g.w, g.h), (960, 600));
-        assert_eq!((g.x, g.y), (960, 440));
-    }
-
-    #[test]
-    fn dpi_scale_scales_min_and_default_sizes() {
-        let areas = [area(0, 0, 2880, 1620, true)];
-        let g = resolve_window_geometry(None, &areas, 1.5);
-        assert_eq!((g.w, g.h), (1920, 1200));
-        let saved = WinGeometry { x: 200, y: 100, w: 800, h: 400, maximized: true };
-        let g2 = resolve_window_geometry(Some(saved), &areas, 1.5);
-        assert_eq!((g2.w, g2.h), (1440, 900));
-        assert!(g2.maximized);
-    }
-}
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 #[derive(Debug)]
@@ -1222,4 +1188,51 @@ fn main() {
 
     cleanup_native_players();
     drop(core_for_fallback);
+}
+
+#[cfg(all(test, any(target_os = "windows", target_os = "macos")))]
+mod geometry_tests {
+    use super::*;
+
+    fn area(x: i32, y: i32, w: u32, h: u32, primary: bool) -> WorkArea {
+        WorkArea { x, y, w, h, primary }
+    }
+
+    #[test]
+    fn defaults_center_on_primary() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let g = resolve_window_geometry(None, &areas, 1.0);
+        assert_eq!((g.w, g.h), (1280, 800));
+        assert_eq!((g.x, g.y), (320, 120));
+        assert!(!g.maximized);
+    }
+
+    #[test]
+    fn disconnected_monitor_falls_back_to_primary_center() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let saved = WinGeometry { x: 2600, y: 120, w: 1200, h: 760, maximized: false };
+        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
+        assert_eq!((g.w, g.h), (1200, 760));
+        assert_eq!((g.x, g.y), (360, 140));
+    }
+
+    #[test]
+    fn partially_offscreen_is_clamped_and_min_size_enforced() {
+        let areas = [area(0, 0, 1920, 1040, true)];
+        let saved = WinGeometry { x: 1400, y: 600, w: 960, h: 600, maximized: false };
+        let g = resolve_window_geometry(Some(saved), &areas, 1.0);
+        assert_eq!((g.w, g.h), (960, 600));
+        assert_eq!((g.x, g.y), (960, 440));
+    }
+
+    #[test]
+    fn dpi_scale_scales_min_and_default_sizes() {
+        let areas = [area(0, 0, 2880, 1620, true)];
+        let g = resolve_window_geometry(None, &areas, 1.5);
+        assert_eq!((g.w, g.h), (1920, 1200));
+        let saved = WinGeometry { x: 200, y: 100, w: 800, h: 400, maximized: true };
+        let g2 = resolve_window_geometry(Some(saved), &areas, 1.5);
+        assert_eq!((g2.w, g2.h), (1440, 900));
+        assert!(g2.maximized);
+    }
 }
