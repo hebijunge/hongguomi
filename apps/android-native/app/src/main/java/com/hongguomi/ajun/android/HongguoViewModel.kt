@@ -1,10 +1,15 @@
 package com.hongguomi.ajun
 
 import com.hongguomi.ajun.core.LvguoCoreHost
+import com.hongguomi.ajun.account.protocol.GuessBatch
+import com.hongguomi.ajun.account.protocol.GuessCard
+import com.hongguomi.ajun.account.protocol.GuessCursor
+import com.hongguomi.ajun.account.protocol.GuessTab
 import com.hongguomi.ajun.account.protocol.RankBoard
 import com.hongguomi.ajun.account.protocol.RankEntry
 import com.hongguomi.ajun.account.protocol.RelatedWork
 import com.hongguomi.ajun.account.protocol.RelatedWorks
+import com.hongguomi.ajun.account.protocol.Series
 import android.app.Application
 import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
@@ -309,7 +314,11 @@ class HongguoViewModel internal constructor(application: Application, castTransp
     private var coreRecommendSession = ""
     private val historyDirectory = application.filesDir.resolve("recommendations")
     private val recommendationHistory = RecommendationHistory(historyDirectory)
-    private val channelPager = HomeChannelPager(historyDirectory, accounts::recommendations, repository::discover)
+    private val channelPager = HomeChannelPager(
+        historyDirectory,
+        fetchFeed = { owner, cursor -> coreGuessFeed(cursor, owner) },
+        fetch = { feed, offset, seen, _ -> coreCategoryFeed(feed, offset, seen) },
+    )
     private var channelOwner: String? = null
     private val loadedRecommendationOwners = mutableSetOf<String>()
     private var relatedJob: Job? = null
@@ -764,6 +773,38 @@ class HongguoViewModel internal constructor(application: Application, castTransp
                 }
             }
         }
+    }
+
+    private suspend fun coreGuessFeed(cursor: GuessCursor, owner: String?): GuessBatch {
+        val channel = when (cursor.tab) {
+            GuessTab.LIVE_ACTION -> "39"
+            GuessTab.COMIC -> "36"
+            else -> "16"
+        }
+        val data = withContext(Dispatchers.IO) {
+            LvguoCoreHost.call("foryou", "channel" to channel, "offset" to cursor.offset,
+                "cell" to cursor.session, "session" to "", "filterIds" to cursor.filterIds.joinToString(","))
+        }
+        val cards = repository.coreCards(data)
+        val guessCards = cards.map { card ->
+            GuessCard(
+                series = Series(card.id, card.title, card.cover, card.summary, badge = ""),
+                episodeCount = card.episodeCount,
+                firstEpisodeVid = card.firstEpisodeVid,
+            )
+        }
+        cursor.offset += cards.size
+        return GuessBatch(guessCards, data.optString("cell", ""), restarted = false, served = cards.size)
+    }
+
+    private suspend fun coreCategoryFeed(feed: HomeFeed, offset: Int, seen: List<String>): DramaPage {
+        val type = when (feed) { HomeFeed.COMIC -> "comic_series_rank"; HomeFeed.LIVE_ACTION -> "human"; else -> "all" }
+        val data = withContext(Dispatchers.IO) {
+            LvguoCoreHost.call("category.list", "type" to type, "board" to "recommend", "offset" to offset,
+                "session" to "", "maxRounds" to 2)
+        }
+        val cards = repository.coreCards(data).filterNot { it.id in seen.toSet() }
+        return DramaPage(cards, data.optBoolean("more", cards.isNotEmpty()), data.optInt("next", offset + cards.size))
     }
 
     /** Signed in: the account's own feed; otherwise the anonymous one. A changed owner restarts the round. */

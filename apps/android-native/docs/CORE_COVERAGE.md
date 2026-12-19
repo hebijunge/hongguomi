@@ -73,3 +73,10 @@
 | `foryou` | 已登录首页推荐 | 通过：首页显示剧集与「立即播放」 |
 | `login.qr.start` / `login.qr.poll` | 扫码登录 + 一键跳转官方 App | 通过（用户确认） |
 | `app.update.check` / `core.update.*` | 设置页入口与版本显示 | 入口可见，按钮未逐项点击 |
+
+
+## 首页频道 Core 化验证（debug 10031）
+
+- `HomeChannelPager` 的 feed 与 catalogue 回调均改为 Core `foryou` / `category.list`，不再使用 `accounts::recommendations` 旧网关。
+- Core `category.list` type 使用 `human`（真人剧）与 `comic_series_rank`（漫剧）。
+- root 真机已登录验证：真人剧显示「立即播放 · 全 87 集」；漫剧显示「立即播放 · 全 149 集」，均可加载。
