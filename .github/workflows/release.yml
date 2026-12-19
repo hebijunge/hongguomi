@@ -824,7 +824,7 @@ jobs:
           fi
       - uses: softprops/action-gh-release@v3
         with:
-          name: ${{ needs.test.outputs.kind == 'core' && format('Lvguo Core {0}', needs.test.outputs.core_version) || format('Lvguo {0}', needs.test.outputs.version) }}
+          name: ${{ needs.test.outputs.kind == 'core' && format('Lvguo Core {0}', needs.test.outputs.core_version) || format('红果迷 {0}', needs.test.outputs.version) }}
           tag_name: ${{ needs.test.outputs.tag }}
           body_path: release-notes.md
           files: release-assets/*
