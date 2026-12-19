@@ -1,0 +1,523 @@
+package com.hongguomi.ajun
+
+import com.hongguomi.ajun.account.protocol.RankBoard
+import com.hongguomi.ajun.account.protocol.RankPage
+import com.hongguomi.ajun.account.protocol.RelatedWork
+import com.hongguomi.ajun.account.protocol.UpcomingRankPage
+import com.hongguomi.ajun.account.protocol.WebsiteCatalogClient
+import com.hongguomi.ajun.account.protocol.RelatedWorksClient
+import com.hongguomi.ajun.api.core.Safeguards
+import com.hongguomi.ajun.core.LvguoCoreHost
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import com.hongguomi.ajun.api.service.Client
+import com.hongguomi.ajun.api.service.AppSource
+import com.hongguomi.ajun.api.service.PlaybackDevice
+import com.hongguomi.ajun.api.service.PublicEpisodeSource
+import com.hongguomi.ajun.api.service.Stream
+import com.hongguomi.ajun.api.service.ProgressiveMedia
+import com.hongguomi.ajun.api.util.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.CancellationException
+import java.io.File
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
+
+data class DramaCard(
+    val id: String,
+    val title: String,
+    val cover: String,
+    val episodeCount: Int,
+    val summary: String,
+    val firstEpisodeVid: String = "",
+    val commentCount: Long = 0,
+)
+
+data class Episode(val id: String, val index: Int, val title: String, val commentCount: Long = 0)
+
+/** Compact count formatter for vertical action rails (e.g. 856, 5.9万, 1.2亿); falls back to [fallback] when unavailable. */
+internal fun formatRailCount(count: Long, fallback: String): String {
+    if (count <= 0L) return fallback
+    return when {
+        count >= 100_000_000L -> {
+            val tenths = (count + 5_000_000L) / 10_000_000L
+            if (tenths % 10L == 0L) "${tenths / 10L}亿" else "${tenths / 10L}.${tenths % 10L}亿"
+        }
+        count >= 10_000L -> {
+            val tenths = (count + 500L) / 1_000L
+            if (tenths % 10L == 0L) "${tenths / 10L}万" else "${tenths / 10L}.${tenths % 10L}万"
+        }
+        else -> count.toString()
+    }
+}
+
+/** One entry of the detail payload's celebrities list; upstream may omit any field. */
+data class CastMember(
+    val id: String,
+    val name: String,
+    val role: String,
+    val avatar: String,
+    val intro: String,
+)
+
+data class DramaDetail(
+    val id: String,
+    val title: String,
+    val cover: String,
+    val summary: String,
+    val episodes: List<Episode>,
+    /** Empty when the platform returns no cast data; the detail page hides the section then. */
+    val cast: List<CastMember> = emptyList(),
+    /** Official heat text from the detail payload, e.g. "红果热度值8480万". */
+    val heatText: String = "",
+    /** Numeric heat, shown when the text is absent. */
+    val hotScore: Long = 0,
+    /** Followers/favorites count from the detail payload. */
+    val favorites: Long = 0,
+    /** True for a running series, false for a completed series, null when unspecified. */
+    val serializing: Boolean? = null,
+    val updateFrequency: String = "",
+)
+
+data class DramaPage(
+    val items: List<DramaCard>,
+    val hasMore: Boolean,
+    val nextOffset: Int,
+    val retryNeeded: Boolean = false,
+)
+data class PreparedVideo(
+    val episodeId: String,
+    val path: String,
+    val requestId: Long = 0,
+    val session: ProgressiveMedia.Session? = null,
+    val qualityLabel: String = "",
+    /** Rust Core 本地解密流地址；非空时优先交给 Media3。 */
+    val sourceUrl: String = "",
+)
+
+/** UI uses the on-device Java core directly; no localhost service is involved. */
+class DramaRepository {
+    /** Core 列表字段：id/title/cover/episodes/intro/firstVid（camelCase）。 */
+    private fun coreCards(data: JSONObject): List<DramaCard> {
+        val rows = data.optJSONArray("items")
+            ?: data.optJSONArray("series")
+            ?: data.optJSONObject("page")?.optJSONArray("items")
+            ?: return emptyList()
+        return (0 until rows.length()).mapNotNull { i ->
+            val row = rows.optJSONObject(i) ?: return@mapNotNull null
+            val id = row.optString("id", "").ifBlank { row.optString("seriesId", "") }.trim()
+            if (!id.matches(Regex("[0-9]{1,30}"))) return@mapNotNull null
+            DramaCard(
+                id = id,
+                title = row.optString("title", "未命名短剧"),
+                cover = row.optString("cover", ""),
+                episodeCount = row.optInt("episodes", row.optInt("episodeCount", 0)),
+                summary = row.optString("intro", row.optString("abstract", "")),
+                firstEpisodeVid = row.optString("firstVid", ""),
+                commentCount = row.optLong("commentCount", 0L),
+            )
+        }.distinctBy { it.id }
+    }
+
+    private fun corePage(data: JSONObject, offset: Int, seenIds: List<String>): DramaPage {
+        val seen = DiscoveryMapper.seenTail(seenIds).toHashSet()
+        val cards = coreCards(data).filterNot { it.id in seen }
+        val page = data.optJSONObject("page") ?: data
+        val next = page.optInt("next", page.optInt("nextOffset", offset + cards.size))
+        val more = page.optBoolean("more", page.optBoolean("hasMore", cards.isNotEmpty()))
+        return DramaPage(cards, more && cards.isNotEmpty() && next > offset, maxOf(next, offset + cards.size))
+    }
+
+    private fun coreDetail(data: JSONObject, card: DramaCard): DramaDetail {
+        val detail = data.optJSONObject("detail") ?: data
+        val episodes = detail.optJSONArray("episodes")?.let { rows ->
+            (0 until rows.length()).mapNotNull { i ->
+                val row = rows.optJSONObject(i) ?: return@mapNotNull null
+                val vid = row.optString("vid", "")
+                if (vid.isBlank()) return@mapNotNull null
+                Episode(
+                    id = vid,
+                    index = row.optInt("index", i + 1),
+                    title = row.optString("title", ""),
+                    commentCount = row.optLong("commentCount", 0L),
+                )
+            }.sortedBy { it.index }
+        }.orEmpty()
+        if (episodes.isEmpty()) throw IOException("EMPTY_EPISODES")
+        val cast = detail.optJSONArray("cast")?.let { rows ->
+            (0 until rows.length()).mapNotNull { i ->
+                val row = rows.optJSONObject(i) ?: return@mapNotNull null
+                val name = row.optString("name", "").trim()
+                if (name.isBlank()) return@mapNotNull null
+                CastMember(
+                    id = row.optString("id", name),
+                    name = name,
+                    role = row.optString("role", ""),
+                    avatar = cleanUrl(row.optString("avatar", "")),
+                    intro = row.optString("intro", "").replace(Regex("<[^>]+>"), "").trim(),
+                )
+            }
+        }.orEmpty()
+        val status = detail.optString("serialStatus", "")
+        return DramaDetail(
+            id = detail.optString("id", card.id),
+            title = detail.optString("title", card.title),
+            cover = cleanUrl(detail.optString("cover", card.cover)),
+            summary = detail.optString("intro", card.summary),
+            episodes = episodes,
+            cast = cast,
+            heatText = detail.optString("heat", ""),
+            hotScore = detail.optLong("plays", 0),
+            favorites = detail.optLong("collectCount", 0),
+            serializing = when (status) { "ongoing" -> true; "finished" -> false; else -> null },
+            updateFrequency = detail.optString("statusText", ""),
+        )
+    }
+
+    suspend fun discover(
+        feed: HomeFeed, offset: Int, seenIds: List<String>, historyIds: List<String> = emptyList(),
+    ): DramaPage =
+        runInterruptible(Dispatchers.IO) {
+            val start = offset.coerceAtLeast(0)
+            val seen = DiscoveryMapper.seenTail(seenIds)
+            if (LvguoCoreHost.isReady && (feed == HomeFeed.RECOMMEND || feed == HomeFeed.LIVE_ACTION)) {
+                try {
+                    val channel = if (feed == HomeFeed.LIVE_ACTION) "16" else "16"
+                    val data = LvguoCoreHost.call("foryou",
+                        "channel" to channel, "offset" to start, "cell" to "", "session" to "")
+                    val result = corePage(data, start, seenIds)
+                    if (result.items.isNotEmpty()) return@runInterruptible result
+                } catch (_: Exception) {}
+            }
+            when (feed) {
+                HomeFeed.RECOMMEND, HomeFeed.LIVE_ACTION -> {
+                    val page = Client.browsePage(
+                        "short_play",
+                        mapOf("sort" to "hot_score", "limit" to DiscoveryMapper.PAGE_SIZE.toString()),
+                        seen,
+                        start,
+                        historyIds,
+                    )
+                    DiscoveryMapper.page(page.items, page.hasMore, page.nextSkip, start, seen)
+                }
+                HomeFeed.GUESS -> throw IllegalStateException("猜你喜欢由账号推荐流分页加载")
+                HomeFeed.COMIC -> {
+                    val page = Client.rankPage("recommend", DiscoveryMapper.PAGE_SIZE, start, historyIds)
+                    // HomeChannelPager filters against the preceding single-column cards. A whole
+                    // overlapping rank page must keep its cursor so the caller can scan the next one.
+                    DramaPage(DiscoveryMapper.cards(page.items), page.hasMore, page.nextOffset)
+                }
+            }
+        }
+
+    suspend fun filters(genre: String): List<FilterGroup> = runInterruptible(Dispatchers.IO) {
+        DiscoveryMapper.filterGroups(Client.filters(genre))
+    }
+
+    suspend fun browse(selection: BrowseSelection, offset: Int, seenIds: List<String>): DramaPage =
+        runInterruptible(Dispatchers.IO) {
+            val start = offset.coerceAtLeast(0)
+            val seen = DiscoveryMapper.seenTail(seenIds)
+            val page = Client.browsePage(selection.genre, DiscoveryMapper.options(selection), seen, start)
+            DiscoveryMapper.page(page.items, page.hasMore, page.nextSkip, start, seen)
+        }
+
+    suspend fun calendarPage(
+        genre: String, recent14: Boolean, offset: Int, seenIds: List<String>,
+    ): DramaPage =
+        runInterruptible(Dispatchers.IO) {
+            val page = Client.calendarPage(genre, recent14, DiscoveryMapper.PAGE_SIZE, seenIds, offset)
+            DramaPage(DiscoveryMapper.cards(page.items), page.hasMore, page.nextSkip, page.retryNeeded)
+        }
+
+    suspend fun search(query: String, offset: Int): DramaPage = runInterruptible(Dispatchers.IO) {
+        if (LvguoCoreHost.isReady) {
+            try {
+                val data = LvguoCoreHost.call("search",
+                    "q" to query, "page" to (offset / 20 + 1), "contentType" to "")
+                val result = corePage(data, offset, emptyList())
+                if (result.items.isNotEmpty()) return@runInterruptible result
+            } catch (_: Exception) {}
+        }
+        val page = Client.searchPage(query, 20, offset)
+        val cards = page.items.mapNotNull { raw ->
+            val item = Json.optObj(raw) ?: return@mapNotNull null
+            val id = Json.optStr(item["series_id"], "")
+            if (id.isBlank()) return@mapNotNull null
+            DramaCard(
+                id = id,
+                title = Json.optStr(item["title"], "未命名短剧"),
+                cover = Json.optStr(item["cover"], ""),
+                episodeCount = Json.optInt(item["episode_cnt"], 0),
+                summary = Json.optStr(item["abstract"], ""),
+            )
+        }
+        DramaPage(cards, page.hasMore, page.nextSkip)
+    }
+
+    private val publicHttp by lazy { OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build() }
+    private val relatedClient by lazy { RelatedWorksClient(publicHttp) }
+    private val websiteClient by lazy { WebsiteCatalogClient(publicHttp) }
+
+    suspend fun rank(board: RankBoard, page: Int): RankPage = runInterruptible(Dispatchers.IO) { websiteClient.rank(board, page) }
+
+    internal suspend fun calendarUpcoming(page: Int): UpcomingRankPage =
+        runInterruptible(Dispatchers.IO) { websiteClient.upcomingRank(page) }
+
+    suspend fun actorRank(board: ActorRankBoard, cursor: ActorRankCursor?): ActorRankPage = runInterruptible(Dispatchers.IO) {
+        ActorRankCatalog.page(board, cursor)
+    }
+
+    suspend fun suggestions(query: String): List<String> = runInterruptible(Dispatchers.IO) { websiteClient.suggestions(query) }
+
+    suspend fun related(id: String): List<RelatedWork> = runInterruptible(Dispatchers.IO) { relatedClient.related(id) }
+
+    /** 待上线作品的预计上线文案；查不到时为空。 */
+    suspend fun upcomingRelease(work: RelatedWork): String = runInterruptible(Dispatchers.IO) {
+        val release = Client.upcomingRelease(work.series.id, work.series.title) ?: return@runInterruptible ""
+        releaseLabel(Json.optStr(release["text"], ""), Json.optLong(release["publish_at"], 0))
+    }
+
+    suspend fun details(card: DramaCard): DramaDetail = runInterruptible(Dispatchers.IO) {
+        if (LvguoCoreHost.isReady) {
+            try {
+                val data = LvguoCoreHost.call("detail", "id" to card.id, "lite" to false)
+                return@runInterruptible coreDetail(data, card)
+            } catch (_: Exception) {}
+        }
+        detail(card, Client.getEpisodes(card.id))
+    }
+
+    /** A successful catalogue can omit unreleased series. Transport failures must reach reminder checks. */
+    internal suspend fun freshDetailsBatch(cards: List<DramaCard>): Map<String, DramaDetail> =
+        runInterruptible(Dispatchers.IO) {
+            val response = Client.refreshEpisodesBatch(cards.map { it.id })
+            buildMap {
+                for (card in cards) {
+                    val result = response[card.id] ?: continue
+                    put(card.id, detail(card, result))
+                }
+            }
+        }
+
+    /** Refresh only the supplied series. Callers keep their local snapshot for missing IDs. */
+    suspend fun refreshedDetails(cards: List<DramaCard>): Map<String, DramaDetail> {
+        val validId = Regex("[0-9]{1,30}")
+        val requests = cards.filter { validId.matches(it.id) }.distinctBy { it.id }
+        val updated = linkedMapOf<String, DramaDetail>()
+        for (batch in requests.chunked(Client.EPISODE_BATCH_SIZE)) {
+            currentCoroutineContext().ensureActive()
+            try {
+                updated.putAll(freshDetailsBatch(batch))
+            } catch (error: Safeguards.ApiError) {
+                if (error !is Safeguards.UpstreamResponseError) break
+            } catch (_: IOException) {
+                currentCoroutineContext().ensureActive()
+            }
+        }
+        return updated
+    }
+
+    private fun detail(card: DramaCard, result: Map<String, Any>): DramaDetail {
+        val meta = Json.optObj(result["meta"]) ?: emptyMap<String, Any>()
+        val episodes = Json.optArr(result["episodes"]).mapNotNull { raw ->
+            val item = Json.optObj(raw) ?: return@mapNotNull null
+            val id = Json.optStr(item["vid"], "")
+            if (id.isBlank()) return@mapNotNull null
+            Episode(
+                id = id,
+                index = Json.optInt(item["index"], 0),
+                title = Json.optStr(item["title"], ""),
+                commentCount = Json.optLong(item["comment_count"], 0L),
+            )
+        }.sortedBy { it.index }
+        if (episodes.isEmpty()) throw IOException("EMPTY_EPISODES")
+        // Client normalizes celebrity rows to Chinese keys (演员/角色/头像/简介); upstream rows
+        // carry the English names, so both spellings are accepted here.
+        val cast = Json.optArr(meta["celebrities"]).mapNotNull { raw ->
+            val item = Json.optObj(raw) ?: return@mapNotNull null
+            val name = Json.optStr(item["nickname"], "").ifBlank { Json.optStr(item["演员"], "") }.trim()
+            if (name.isBlank()) return@mapNotNull null
+            CastMember(
+                id = Json.optStr(item["celebrity_id"], name),
+                name = name,
+                role = Json.optStr(item["role_name"], "").ifBlank { Json.optStr(item["角色"], "") }.trim(),
+                avatar = cleanUrl(Json.optStr(item["avatar"], "").ifBlank { Json.optStr(item["头像"], "") }),
+                intro = Json.optStr(item["intro"], "").ifBlank { Json.optStr(item["简介"], "") }.replace(Regex("<[^>]+>"), "").trim(),
+            )
+        }
+        return DramaDetail(
+            id = card.id,
+            title = Json.optStr(meta["title"], card.title),
+            cover = Json.optStr(meta["cover"], card.cover),
+            summary = Json.optStr(meta["abstract"], card.summary),
+            episodes = episodes,
+            cast = cast,
+            heatText = Json.optStr(meta["heat_text"], "").trim(),
+            hotScore = Json.optLong(meta["hot_score"], 0),
+            favorites = Json.optLong(meta["followed_cnt"], 0),
+            serializing = when (meta["status"]) {
+                "连载中" -> true
+                "完结" -> false
+                else -> null
+            },
+            updateFrequency = Json.optStr(meta["update_frequency"], ""),
+        )
+    }
+
+    /** Detail payloads escape separators; covers keep working after unescaping them. */
+    private fun cleanUrl(value: String) = value.replace("\\/", "/").replace("\\u002F", "/").replace("&amp;", "&")
+
+    suspend fun prepare(episode: Episode, seriesId: String, allowFallback: Boolean = true, quality: String = "",
+                        progress: (String, Long, Long) -> Unit): PreparedVideo {
+        val context = currentCoroutineContext()
+        var allocated: ProgressiveMedia.Session? = null
+        var handedOff = false
+        try {
+            val result = runInterruptible(Dispatchers.IO) {
+                Stream.cachedPath(episode.id, quality)?.let { return@runInterruptible PreparedVideo(episode.id, it) }
+                if (LvguoCoreHost.isReady) {
+                    try {
+                        progress("core", 0, -1)
+                        val data = LvguoCoreHost.call("play", "vid" to episode.id, "q" to quality)
+                        val url = data.optString("mediaUrl", "")
+                            .ifBlank { data.optString("playUrl", "") }
+                            .ifBlank { data.optString("url", "") }
+                        if (url.isNotBlank()) {
+                            return@runInterruptible PreparedVideo(
+                                episode.id, "",
+                                qualityLabel = data.optString("definition", quality),
+                                sourceUrl = url,
+                            )
+                        }
+                    } catch (_: Exception) {}
+                }
+                var opening = true
+                val listener = object : Stream.Progress {
+                    override fun update(stage: String, done: Long, total: Long) { progress(stage, done, total) }
+                    override fun isCancelled(): Boolean = Thread.currentThread().isInterrupted || (opening && !context.isActive)
+                }
+                listener.update("resolving", 0, -1)
+                val track = try {
+                    AppSource.fetch(episode.id, quality, seriesId)
+                } catch (failure: Exception) {
+                    context.ensureActive()
+                    if (quality.isEmpty() && failure !is CancellationException && !listener.isCancelled()) {
+                        Stream.cachedLegacyAutomaticPath(episode.id)?.let { return@runInterruptible PreparedVideo(episode.id, it) }
+                    }
+                    throw failure
+                }
+                context.ensureActive()
+                val qualityLabel = track.definition.orEmpty().takeUnless { it == "?" }.orEmpty()
+                track.publicDurationSeconds?.let { duration ->
+                    Stream.cachedPath(episode.id, quality, duration)?.let { return@runInterruptible PreparedVideo(episode.id, it, qualityLabel = qualityLabel) }
+                }
+                try {
+                    allocated = ProgressiveMedia.open(track, listener)
+                    opening = false
+                    PreparedVideo(episode.id, "", session = allocated, qualityLabel = qualityLabel)
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (unsupported: ProgressiveMedia.UnsupportedException) {
+                    if (!allowFallback) throw unsupported
+                    progress("compatibility", 0, -1)
+                    val path = Stream.prepare(episode.id, quality, track, object : Stream.Progress {
+                        override fun update(stage: String, done: Long, total: Long) { if (context.isActive) progress(stage, done, total) }
+                        override fun isCancelled(): Boolean = !context.isActive || Thread.currentThread().isInterrupted
+                    })
+                    PreparedVideo(episode.id, path, qualityLabel = qualityLabel)
+                }
+            }
+            handedOff = true
+            return result
+        } finally {
+            if (!handedOff) allocated?.close()
+        }
+    }
+
+    internal suspend fun prepareOfflineSource(episode: Episode, seriesId: String, quality: String, target: File,
+                                              progress: (String, Long, Long) -> Unit) {
+        val context = currentCoroutineContext()
+        runInterruptible(Dispatchers.IO) {
+            val listener = object : Stream.Progress {
+                override fun update(stage: String, done: Long, total: Long) = progress(stage, done, total)
+                override fun isCancelled(): Boolean = !context.isActive || Thread.currentThread().isInterrupted
+            }
+            if (Stream.copyCachedForDownload(episode.id, quality, null, target.toPath(), listener)) return@runInterruptible
+            listener.update("resolving", 0, -1)
+            val track = AppSource.fetch(episode.id, quality, seriesId)
+            context.ensureActive()
+            if (track.publicDurationSeconds == null ||
+                !Stream.copyCachedForDownload(episode.id, quality, track.publicDurationSeconds, target.toPath(), listener)) {
+                Stream.prepareForDownload(track, target.toPath(), listener)
+            }
+        }
+    }
+
+    suspend fun warmNext(video: PreparedVideo, onReader: (ProgressiveMedia.Reader?) -> Unit = {}) =
+        warmRecommendation(video, 0L, onReader)
+
+    /** Read a bounded range starting at the sync sample for the saved position, or at the start for a new episode. */
+    internal suspend fun warmRecommendation(video: PreparedVideo, positionMs: Long, onReader: (ProgressiveMedia.Reader?) -> Unit) {
+        val session = video.session ?: return
+        runInterruptible(Dispatchers.IO) {
+            session.newReader().use { reader ->
+                onReader(reader)
+                try {
+                    val buffer = ByteArray(64 * 1024)
+                    var position = previewWarmOffset(session, positionMs)
+                    val limit = minOf(session.length(), position + 512L * 1024)
+                    while (position < limit && !Thread.currentThread().isInterrupted) {
+                        val count = reader.read(position, buffer, 0, minOf(buffer.size.toLong(), limit - position).toInt())
+                        if (count <= 0) break
+                        position += count
+                    }
+                } finally { onReader(null) }
+            }
+        }
+    }
+}
+
+/** Never expose provider response bodies, signed URLs or device identifiers in UI. */
+fun readableFailure(error: Throwable, action: String): String {
+    val chain = generateSequence(error) { it.cause }.take(8).toList()
+    val hint = chain.joinToString(" ") { it.message.orEmpty() }.lowercase()
+    chain.firstNotNullOfOrNull { it as? NoNewRecommendationsException }?.let {
+        return "推荐接口暂未返回新作品（最近已去重 ${it.remembered} 部），可稍后刷新，或切换其他分类继续发现。"
+    }
+    if (chain.any { it is PublicEpisodeSource.GuestUnavailableException }) {
+        return "播放服务暂未返回本集片源，官网备用线路也无法提供完整视频。请稍后重试。"
+    }
+    chain.filterIsInstance<PublicEpisodeSource.GuestPlaybackException>().firstOrNull()?.message?.let { return it }
+    chain.firstNotNullOfOrNull { it as? AppSource.PlaybackRejectedException }?.let {
+        return it.message ?: "播放服务拒绝请求，请稍后重试。"
+    }
+    if (chain.any { it is AppSource.EmptyPlaybackResponseException }) {
+        return "播放服务连续返回空响应，请稍后重试或选择其他集。"
+    }
+    val registration = chain.filterIsInstance<PlaybackDevice.RegistrationException>().firstOrNull()?.message
+    return when {
+        chain.any { it is UnknownHostException } -> "网络连接不可用，请检查网络后重试。"
+        chain.any { it is SocketTimeoutException } -> "连接超时，请稍后重试。"
+        chain.any { it is SSLException } -> "安全连接失败，请检查网络和设备时间。"
+        registration != null -> registration
+        hint.contains("no space") || hint.contains("enospc") -> "设备存储空间不足，请清理空间后重试。"
+        hint.contains("上游未返回数据") -> "内容服务暂未返回数据，请稍后重试。"
+        hint.contains("empty_episodes") -> "暂时没有获取到可播放剧集，请稍后重试。"
+        hint.contains("风控") || hint.contains("risk") || hint.contains("429") -> "片源服务暂时限制访问，请稍后重试。"
+        hint.contains("bytevc2") -> "该集目前只有本机无法解码的 ByteVC2 片源，重试也无法播放，请选择其他集或稍后再试。"
+        hint.contains("官网片源时长与完整分集不符") -> "官网返回的视频时长与本集不符，请选择其他集或稍后重试。"
+        hint.contains("无直链") || hint.contains("video_model") || hint.contains("片源") -> "该集片源暂时不可用，可重试或选择其他集。"
+        hint.contains("解密") || hint.contains("cenc") || hint.contains("decrypt") ||
+            hint.contains("封装") || hint.contains("媒体校验") || hint.contains("密钥格式") ||
+            hint.contains("媒体索引") || hint.contains("媒体样本") -> "该集媒体格式暂不支持，可重试或选择其他集。"
+        else -> "${action}失败，请检查网络后重试。"
+    }
+}

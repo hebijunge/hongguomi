@@ -90,6 +90,7 @@ flowchart LR
 .
 ├─ core/                    # lvguo-core 1.6.0（Rust：签名/协议/CENC/下载/更新/诊断）
 ├─ apps/mobile/             # Flutter 应用（手机 / 平板 / 车机通用包）
+├─ apps/android-native/     # Kotlin/Compose 原生 Android 端（基于 hongguo-android，接入 Rust Core）
 │  ├─ lib/core/adaptive/    # 窗口分级、设备画像、输入模式、PerfTier
 │  ├─ lib/core/player_session.dart
 │  └─ android/              # com.hongguomi.ajun（单一通用 APK）
