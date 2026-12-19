@@ -86,6 +86,7 @@ class AccountViewModel internal constructor(
     internal fun setReservationReminders(enabled: Boolean) { local.setReminders(enabled) }
 
     fun startQrLogin() = repository.startQrLogin()
+    fun startCoreQrLogin() = repository.startCoreQrLogin()
     fun cancelLogin() = repository.cancelLogin()
     fun sendSms(phone: String) = repository.sendSms(phone)
     fun verifySms(code: String) = repository.verifySms(code)

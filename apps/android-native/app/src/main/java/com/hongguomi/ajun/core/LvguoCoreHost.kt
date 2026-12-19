@@ -1,6 +1,8 @@
 package com.hongguomi.ajun.core
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import ink.pengfei.lvguo.core.CoreBridge
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,6 +38,40 @@ object LvguoCoreHost {
             if (value != null) obj.put(key, value)
         }
         return call(action, obj)
+    }
+
+    /** 一键跳转官方 App 打开授权页；与 Flutter 端保持相同的 scheme 优先级。 */
+    fun openOfficialAuth(context: Context, openUrl: String): Result<Unit> {
+        if (openUrl.isBlank()) return Result.failure(IOException("授权链接为空"))
+        val installed = try {
+            context.packageManager.getPackageInfo("com.phoenix.read", 0); true
+        } catch (_: Exception) { false }
+        if (installed) {
+            val encoded = Uri.encode(openUrl)
+            val candidates = listOf(
+                "dragon8662://webview?url=$encoded",
+                "dragonread://webview?url=$encoded",
+                openUrl,
+            )
+            for (value in candidates) {
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value)).apply {
+                        setPackage("com.phoenix.read")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (intent.resolveActivity(context.packageManager) != null) {
+                        context.startActivity(intent)
+                        return Result.success(Unit)
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        return try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openUrl)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            Result.success(Unit)
+        } catch (e: Exception) { Result.failure(e) }
     }
 
     fun mediaUrl(vid: String, quality: String = ""): String {

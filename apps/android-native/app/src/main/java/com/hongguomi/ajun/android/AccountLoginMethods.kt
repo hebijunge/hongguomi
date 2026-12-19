@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +65,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hongguomi.ajun.account.AccountState
 import com.hongguomi.ajun.account.AccountViewModel
+import com.hongguomi.ajun.core.LvguoCoreHost
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import com.hongguomi.ajun.account.PhoneStep
 import com.hongguomi.ajun.account.protocol.PhoneLogin
 
@@ -412,7 +416,12 @@ private fun ColumnScope.PhoneLoginForm(state: AccountState, model: AccountViewMo
 
 @Composable
 private fun QrLoginForm(state: AccountState, model: AccountViewModel) {
-    LaunchedEffect(Unit) { if (state.qrBytes == null && !state.busy) model.startQrLogin() }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        if (state.qrBytes == null && !state.busy) {
+            if (LvguoCoreHost.isReady) model.startCoreQrLogin() else model.startQrLogin()
+        }
+    }
     val bitmap = remember(state.qrBytes) { decodeAccountQr(state.qrBytes) }
     val qrShape = RoundedCornerShape(18.dp)
 
@@ -458,12 +467,30 @@ private fun QrLoginForm(state: AccountState, model: AccountViewModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedButton(
-            onClick = model::startQrLogin,
+            onClick = { if (LvguoCoreHost.isReady) model.startCoreQrLogin() else model.startQrLogin() },
             enabled = !state.busy || state.qrBytes != null,
             shape = CircleShape,
             modifier = Modifier.testTag("account_qr_refresh"),
         ) {
             Text(if (bitmap == null) "获取二维码" else "刷新二维码", fontWeight = FontWeight.SemiBold)
+        }
+        if (state.coreQrOpenUrl.isNotBlank()) {
+            FilledTonalButton(
+                onClick = {
+                    val result = LvguoCoreHost.openOfficialAuth(context, state.coreQrOpenUrl)
+                    if (result.isFailure) {
+                        val intent = android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(state.coreQrOpenUrl),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }
+                    }
+                },
+                shape = CircleShape,
+                modifier = Modifier.testTag("account_qr_open_official"),
+            ) {
+                Text("一键跳转授权", fontWeight = FontWeight.SemiBold)
+            }
         }
         if (state.qrBytes != null || state.busy) {
             TextButton(

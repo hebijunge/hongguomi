@@ -22,6 +22,7 @@ import com.hongguomi.ajun.account.protocol.RelatedWork
 import com.hongguomi.ajun.account.protocol.ReservationOrigin
 import com.hongguomi.ajun.account.protocol.Series
 import com.hongguomi.ajun.account.protocol.WebLogin
+import com.hongguomi.ajun.core.LvguoCoreHost
 import com.hongguomi.ajun.account.protocol.WebsiteProfile
 import com.hongguomi.ajun.account.protocol.validBusinessAccountId
 import com.hongguomi.ajun.DramaCard
@@ -357,7 +358,7 @@ class AccountRepository internal constructor(
         activeLogin?.cancel(); activeLogin = null
         gateway.cancelAll()
         episodeComments.cancelAll()
-        mutableState.value = mutableState.value.copy(busy = false, waitingForNetwork = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0,
+        mutableState.value = mutableState.value.copy(busy = false, waitingForNetwork = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0, coreQrOpenUrl = "", coreQrToken = "", coreQrStatus = "",
             phoneStep = PhoneStep.IDLE, phoneMasked = "", favoriteBusyIds = emptySet(), favoriteRemovalIssue = null,
             reservationBusyIds = emptySet(), reservationItemIds = emptyMap(), reservationResult = null)
     }
@@ -403,6 +404,43 @@ class AccountRepository internal constructor(
                     }
                 }
                 if (current(g)) state { it.copy(qrBytes = null, qrRemainingSeconds = 0, message = "二维码已过期，请手动重新获取") }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { handleLoginFailure(g, error, "扫码登录未完成，请重新获取二维码后再试") }
+        }
+    }
+
+    /** 使用 Rust Core 获取二维码与一键跳转链接。 */
+    fun startCoreQrLogin() {
+        if (!LvguoCoreHost.isReady) return
+        val (g, _) = beginLogin() ?: return
+        loginJob = scope.launch(io) {
+            try {
+                val data = runInterruptible(io) { LvguoCoreHost.call("login.qr.start") }
+                val token = data.optString("token", "")
+                val qr = data.optString("qr", "")
+                val open = data.optString("open", "")
+                val bytes = if (qr.startsWith("data:")) qr.substringAfter("base64,") else qr
+                val image = try { android.util.Base64.decode(bytes, android.util.Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
+                val expires = data.optLong("expiresAt", now() + 120_000)
+                if (!current(g)) return@launch
+                state { it.copy(busy = false, qrBytes = if (image.isEmpty()) null else image, qrExpiresAt = expires,
+                    qrRemainingSeconds = ((expires - now() + 999) / 1000).coerceAtLeast(0).toInt(),
+                    coreQrToken = token, coreQrOpenUrl = open, coreQrStatus = "waiting") }
+                while (isActive && current(g) && now() < expires) {
+                    delay(2_000)
+                    if (!current(g) || now() >= expires) break
+                    val poll = runInterruptible(io) { LvguoCoreHost.call("login.qr.poll", "token" to token) }
+                    val st = poll.optString("state", "waiting")
+                    if (st != "waiting" && st != "scanned") {
+                        state { it.copy(coreQrStatus = st) }
+                    }
+                    if (st == "confirmed") {
+                        refresh()
+                        return@launch
+                    }
+                    if (st == "expired" || st == "canceled") break
+                }
+                if (current(g)) state { it.copy(qrBytes = null, qrRemainingSeconds = 0, coreQrStatus = "expired") }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { handleLoginFailure(g, error, "扫码登录未完成，请重新获取二维码后再试") }
         }
@@ -530,7 +568,7 @@ class AccountRepository internal constructor(
             lastUploaded.clear(); lastObserved.clear(); lastProgressUploadAt = 0
             activeLogin?.cancel(); activeLogin = null
             showCacheLocked(mutableState.value.copy(websiteProfile = null, sessionStatus = AccountSessionStatus.LOGGED_IN,
-                busy = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0, phoneStep = PhoneStep.IDLE,
+                busy = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0, coreQrOpenUrl = "", coreQrToken = "", coreQrStatus = "", phoneStep = PhoneStep.IDLE,
                 historyError = null, favoritesError = null, reservationsError = null, loginDiagnostic = null, localClearFailed = false,
                 message = null))
         }
@@ -1204,7 +1242,7 @@ class AccountRepository internal constructor(
             clearFailed = clearSessionLocked(disk.copy(websiteCredentials = null, websiteProfile = null)) == SessionClear.FAILED
         }
         activeLogin?.cancel(); activeLogin = null
-        mutableState.value = mutableState.value.copy(busy = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0,
+        mutableState.value = mutableState.value.copy(busy = false, qrBytes = null, qrExpiresAt = 0, qrRemainingSeconds = 0, coreQrOpenUrl = "", coreQrToken = "", coreQrStatus = "",
             phoneStep = PhoneStep.IDLE, localClearFailed = clearFailed,
             websiteProfile = disk.websiteProfile.takeIf { disk.profile == null && disk.websiteCredentials != null },
             sessionStatus = if (disk.profile != null) mutableState.value.sessionStatus
