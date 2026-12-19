@@ -528,22 +528,6 @@ jobs:
               export LVGUO_KEYSTORE="${RUNNER_TEMP}/release.keystore"
             fi
             python3 hosts/android-tv/build_apk.py --abi all --version-code "$CODE" --version-name "$VER" --out "out/apk/HongguomiTV-${VER}.apk"
-            cat > out/apk/使用说明.txt <<EOF
-          红果迷TV ${VER}（Android 6.0+ 通用版）使用说明
-          =========================================
-
-          一、适用设备
-            智能电视、投影仪、电视盒子及 Android 手机（同时内置 arm64-v8a 与 armeabi-v7a 核心）。
-
-          二、安装方法
-            解压本压缩包后，将 HongguomiTV-${VER}.apk 拷贝至 U 盘或通过局域网传输工具安装到设备即可；
-            打开无需邀请码或强制登录，支持遥控器方向键导航及同局域网手机扫码遥控（默认端口 8765）。
-
-          三、后续升级提示
-            自 3.0.0 起已彻底切换为 lvguo-core 共享核心架构；
-            后续可在设置页分别检查「软件更新」与「Core 单文件热更新」。
-          EOF
-            (cd out/apk && zip -9 -q "HongguomiTV-${VER}.zip" "HongguomiTV-${VER}.apk" "使用说明.txt")
           fi
           if [[ "$KIND" != "ui" ]]; then
             cp target/aarch64-linux-android/release/liblvguo_core.so out/core/lvguo-core-android-arm64-v8a.so
@@ -552,7 +536,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: needs.test.outputs.kind != 'core'
         with:
-          path: out/apk/HongguomiTV-${{ needs.test.outputs.version }}.zip
+          path: out/apk/HongguomiTV-${{ needs.test.outputs.version }}.apk
           archive: false
       - uses: actions/upload-artifact@v7
         if: needs.test.outputs.kind != 'ui'
@@ -664,7 +648,7 @@ jobs:
               echo "### 客户端与服务端压缩包交付文件（均含 \`使用说明.txt\`）"
               echo "| 文件名 | 适用平台与用途 | 说明 |"
               echo "| --- | --- | --- |"
-              echo "| \`HongguomiTV-${VER}.zip\` | Android 手机 / 电视（64/32 位通用） | 内含 \`HongguomiTV-${VER}.apk\` 与 \`使用说明.txt\`，同时支持 \`arm64-v8a\` 与 \`armeabi-v7a\` |"
+              echo "| \`HongguomiTV-${VER}.apk\` | Android TV / 智慧屏（64/32 位通用） | 单 APK，同时内置 \`arm64-v8a\` 与 \`armeabi-v7a\` 核心 |"
               echo "| \`Hongguomi-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 手机 / 平板 / 车机（通用包，按 ABI 拆分） | 单包同包名 com.hongguomi.ajun，自适应布局、大触控与下载策略，无行车提示 |"
               echo "| \`HongguomiPC-${VER}-win.zip\` | Windows 64/32 位统一安装包 | 内含 \`HongguomiPC-Setup-${VER}-win.exe\` 与 \`使用说明.txt\`，避开浏览器裸 exe 拦截 |"
               echo "| \`HongguomiPC-${VER}-macOS.zip\` | macOS Universal 通用镜像包 | 内含 \`HongguomiPC-${VER}-macOS.dmg\` 与 \`使用说明.txt\`（M 系 + Intel） |"
@@ -711,8 +695,8 @@ jobs:
         run: |
           mkdir -p release-assets
           if [[ "$KIND" == "ui" ]]; then
-            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.zip" -o -name "Hongguomi-[0-9]*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
-            test -f "release-assets/HongguomiTV-${VER}.zip"
+            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.apk" -o -name "Hongguomi-[0-9]*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
+            test -f "release-assets/HongguomiTV-${VER}.apk"
             test -f "release-assets/Hongguomi-${VER}-arm64-v8a.apk"
             test -f "release-assets/Hongguomi-${VER}-armeabi-v7a.apk"
             test -f "release-assets/HongguomiPC-${VER}-win.zip"
@@ -736,7 +720,7 @@ jobs:
 
           ### 附件说明
 
-          - **Android / TV（64 / 32 位全架构）**：\`HongguomiTV-${VER}.zip\`
+          - **Android TV / 智慧屏（64 / 32 位全架构）**：\`HongguomiTV-${VER}.apk\`
           - **Android 手机 / 平板 / 车机**：\`Hongguomi-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（通用包，同包名，按 ABI 拆分）
           - **Windows（64 / 32 位通用）**：\`HongguomiPC-${VER}-win.zip\`（含安装向导） / \`hongguomi-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`HongguomiPC-${VER}-macOS.zip\` / \`hongguomi-web-${VER}-macos.tar.gz\`

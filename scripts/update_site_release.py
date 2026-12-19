@@ -39,7 +39,7 @@ ASSET_RULES = [
         r"^HongguomiMobile-.+-armeabi-v7a\.apk$",
         r"^HongguomiCar-.+-armeabi-v7a\.apk$",
     ]),
-    ("tv", [r"^HongguomiTV-.+\.zip$"]),
+    ("tv", [r"^HongguomiTV-.+\.apk$"]),
     ("pc-win", [r"^HongguomiPC-.+-win\.zip$"]),
     ("pc-macos", [r"^HongguomiPC-.+-macOS\.zip$"]),
     ("pc-linux-amd64", [r"^HongguomiPC-.+-linux-amd64\.tar\.gz$"]),
