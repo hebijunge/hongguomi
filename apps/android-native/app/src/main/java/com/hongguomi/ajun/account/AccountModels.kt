@@ -47,7 +47,7 @@ data class AccountState(
     val likesError: String? = null,
     val favoritesError: String? = null,
     val reservationsError: String? = null,
-    val syncEnabled: Boolean = false,
+    val syncEnabled: Boolean = true,
     val message: String? = null,
     val selectedSection: AccountSection = AccountSection.FAVORITES,
     val favoriteUncertainIds: Set<String> = emptySet(),
@@ -92,7 +92,7 @@ internal data class AccountCache(
     val pending: Map<String, PendingProgress> = emptyMap(),
     val favoriteAttempts: Map<String, FavoriteAttempt> = emptyMap(),
     val hiddenFavoriteIds: Set<String> = emptySet(),
-    val syncEnabled: Boolean = false,
+    val syncEnabled: Boolean = true,
     val lastSyncAt: Long = 0,
 )
 
