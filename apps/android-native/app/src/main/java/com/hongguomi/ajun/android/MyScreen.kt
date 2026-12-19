@@ -1814,10 +1814,6 @@ internal fun AboutSoftwareScreen(
     val cardShape = RoundedCornerShape(22.dp)
     val navClearance = LocalNavClearance.current
     val update = updateState.update
-    val coreStatus by LvguoCoreStatus.state.collectAsStateWithLifecycle()
-    var coreCheckResult by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { LvguoCoreStatus.refresh() }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1992,53 +1988,6 @@ internal fun AboutSoftwareScreen(
                         Text(updateState.source.label, color = AccentInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Icon(AppIcons.ChevronRight, null, Modifier.size(16.dp), tint = Muted)
                     }
-                }
-            }
-        }
-        Surface(
-            shape = cardShape,
-            color = CardSurface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, Line, cardShape),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Rust Core 更新", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = "版本 ${coreStatus.version.ifBlank { "未知" }} · ABI ${coreStatus.abiVersion} · ${coreStatus.target.ifBlank { "未知架构" }}",
-                    color = Muted,
-                    fontSize = 12.sp,
-                )
-                Text("渠道 ${coreStatus.channel.ifBlank { "default" }}", color = Muted, fontSize = 12.sp)
-                if (coreStatus.error.isNotBlank()) {
-                    Text(coreStatus.error, color = StatusWarn, fontSize = 12.sp)
-                }
-                if (coreCheckResult.isNotBlank()) {
-                    Text(coreCheckResult, color = StatusOk, fontSize = 12.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = {
-                            coreCheckResult = if (!LvguoCoreHost.isReady) "Core 尚未初始化"
-                            else runCatching {
-                                LvguoCoreHost.call("core.update.check", "autoDownload" to true)
-                                LvguoCoreStatus.refresh()
-                                "已检查并按渠道拉取核心热更包"
-                            }.getOrElse { "检查失败：${it.message ?: "未知错误"}" }
-                        },
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = OnOrange),
-                    ) { Text("检查核心更新", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                    OutlinedButton(
-                        onClick = {
-                            coreCheckResult = runCatching {
-                                LvguoCoreHost.call("core.update.rollback")
-                                LvguoCoreStatus.refresh()
-                                "已回滚到内置基线，下次启动生效"
-                            }.getOrElse { "回滚失败：${it.message ?: "未知错误"}" }
-                        },
-                        shape = CircleShape,
-                    ) { Text("回滚核心", fontSize = 12.sp) }
                 }
             }
         }

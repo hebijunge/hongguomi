@@ -461,41 +461,55 @@ private fun QrLoginForm(state: AccountState, model: AccountViewModel) {
         lineHeight = 20.sp,
         textAlign = TextAlign.Center,
     )
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OutlinedButton(
-            onClick = { if (LvguoCoreHost.isReady) model.startCoreQrLogin() else model.startQrLogin() },
-            enabled = !state.busy || state.qrBytes != null,
-            shape = CircleShape,
-            modifier = Modifier.testTag("account_qr_refresh"),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (bitmap == null) "获取二维码" else "刷新二维码", fontWeight = FontWeight.SemiBold)
-        }
-        if (state.coreQrOpenUrl.isNotBlank()) {
-            FilledTonalButton(
-                onClick = {
-                    val result = LvguoCoreHost.openOfficialAuth(context, state.coreQrOpenUrl)
-                    if (result.isFailure) {
-                        val intent = android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(state.coreQrOpenUrl),
-                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        runCatching { context.startActivity(intent) }
-                    }
-                },
+            OutlinedButton(
+                onClick = { if (LvguoCoreHost.isReady) model.startCoreQrLogin() else model.startQrLogin() },
+                enabled = !state.busy || state.qrBytes != null,
                 shape = CircleShape,
-                modifier = Modifier.testTag("account_qr_open_official"),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .testTag("account_qr_refresh"),
             ) {
-                Text("一键跳转授权", fontWeight = FontWeight.SemiBold)
+                Text(if (bitmap == null) "获取二维码" else "刷新二维码", fontWeight = FontWeight.SemiBold)
+            }
+            if (state.coreQrOpenUrl.isNotBlank()) {
+                FilledTonalButton(
+                    onClick = {
+                        val result = LvguoCoreHost.openOfficialAuth(context, state.coreQrOpenUrl)
+                        if (result.isFailure) {
+                            android.widget.Toast.makeText(
+                                context,
+                                result.exceptionOrNull()?.message ?: "无法调起红果 App",
+                                android.widget.Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    },
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .testTag("account_qr_open_official"),
+                ) {
+                    Text("一键跳转授权", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         if (state.qrBytes != null || state.busy) {
             TextButton(
                 onClick = model::cancelLogin,
-                modifier = Modifier.testTag("account_login_cancel"),
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .testTag("account_login_cancel"),
             ) { Text("取消登录", color = Muted) }
         }
     }
