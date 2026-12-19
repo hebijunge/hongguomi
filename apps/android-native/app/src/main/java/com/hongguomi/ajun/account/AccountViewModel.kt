@@ -87,6 +87,7 @@ class AccountViewModel internal constructor(
 
     fun startQrLogin() = repository.startQrLogin()
     fun startCoreQrLogin() = repository.startCoreQrLogin()
+    fun pollCoreQrNow() = repository.pollCoreQrNow()
     fun cancelLogin() = repository.cancelLogin()
     fun sendSms(phone: String) = repository.sendSms(phone)
     fun verifySms(code: String) = repository.verifySms(code)

@@ -34,6 +34,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -417,6 +419,7 @@ private fun ColumnScope.PhoneLoginForm(state: AccountState, model: AccountViewMo
 @Composable
 private fun QrLoginForm(state: AccountState, model: AccountViewModel) {
     val context = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.pollCoreQrNow() }
     LaunchedEffect(Unit) {
         if (state.qrBytes == null && !state.busy) {
             if (LvguoCoreHost.isReady) model.startCoreQrLogin() else model.startQrLogin()

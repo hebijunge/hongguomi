@@ -18,6 +18,7 @@ class WebLogin internal constructor(http: OkHttpClient, private val base: HttpUr
     private val cookies = mutableListOf<Cookie>()
     @Volatile private var cancelled = false
     private var token = ""
+    val currentToken: String get() = token
     private var mobile = ""
     private var sent = false
     private val submittedCodes = HashSet<String>()

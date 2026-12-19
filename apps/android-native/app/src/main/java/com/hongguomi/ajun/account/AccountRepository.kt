@@ -82,6 +82,7 @@ internal interface AccountGateway {
 
 internal interface AccountLogin {
     fun qr(): WebLogin.Qr
+    val qrToken: String get() = ""
     fun poll(): Boolean
     fun credentials(): AccountCredentials
     fun send(number: String): PhoneLogin.Sent
@@ -123,6 +124,7 @@ private class LiveAccountLogin(private val http: OkHttpClient, private val smsDe
     @Volatile private var cancelled = false
     @Volatile private var phone: AppPhoneLogin? = null
     override fun qr() = login.qr()
+    override val qrToken: String get() = login.currentToken
     override fun poll() = login.poll()
     override fun credentials() = login.credentials()
     override fun send(number: String): PhoneLogin.Sent {
@@ -409,36 +411,45 @@ class AccountRepository internal constructor(
         }
     }
 
-    /** 使用 Rust Core 获取二维码与一键跳转链接。 */
-    fun startCoreQrLogin() {
-        if (!LvguoCoreHost.isReady) return
-        val (g, _) = beginLogin() ?: return
+    /** 一键跳转授权：二维码与回调都走原 WebLogin，open 链接按 Core 同款格式拼接。 */
+    /** 从红果授权页返回时立即补检一次，避免只依赖定时轮询。 */
+    fun pollCoreQrNow() {
+        val active = synchronized(lock) { activeLogin } ?: return
+        if (mutableState.value.coreQrToken.isBlank()) return
         loginJob = scope.launch(io) {
             try {
-                val data = runInterruptible(io) { LvguoCoreHost.call("login.qr.start") }
-                val token = data.optString("token", "")
-                val qr = data.optString("qr", "")
-                val open = data.optString("open", "")
-                val bytes = if (qr.startsWith("data:")) qr.substringAfter("base64,") else qr
-                val image = try { android.util.Base64.decode(bytes, android.util.Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
-                val expires = data.optLong("expiresAt", now() + 120_000)
+                if (runInterruptible(io) { active.poll() }) {
+                    val credentials = runInterruptible(io) { active.credentials() }
+                    finishLogin(ownerGeneration.toLong(), credentials)
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun startCoreQrLogin() {
+        val (g, login) = beginLogin() ?: return
+        loginJob = scope.launch(io) {
+            try {
+                val qr = runInterruptible(io) { login.qr() }
                 if (!current(g)) return@launch
-                state { it.copy(busy = false, qrBytes = if (image.isEmpty()) null else image, qrExpiresAt = expires,
-                    qrRemainingSeconds = ((expires - now() + 999) / 1000).coerceAtLeast(0).toInt(),
-                    coreQrToken = token, coreQrOpenUrl = open, coreQrStatus = "waiting") }
+                val open = "https://reading.snssdk.com/reading_offline/novelread/page/scan-code.html" +
+                    "?custom_brightness=1&hide_nav_bar=1&hide_status_bar=1&need_custom_brightness=1" +
+                    "&next_url=https%3A%2F%2Freading.snssdk.com%2Freading_offline%2Fnovelread%2Fpage%2Fscan-code.html" +
+                    "&qr_source_aid=513755&token=${login.qrToken}&version_code=5.8.3"
+                val expires = now() + qr.expiresIn.coerceIn(0, 600) * 1000L
+                state { it.copy(busy = false, qrBytes = qr.image, qrExpiresAt = expires,
+                    qrRemainingSeconds = qr.expiresIn.coerceAtLeast(0),
+                    coreQrToken = login.qrToken, coreQrOpenUrl = open, coreQrStatus = "waiting") }
                 while (isActive && current(g) && now() < expires) {
                     delay(2_000)
                     if (!current(g) || now() >= expires) break
-                    val poll = runInterruptible(io) { LvguoCoreHost.call("login.qr.poll", "token" to token) }
-                    val st = poll.optString("state", "waiting")
-                    if (st != "waiting" && st != "scanned") {
-                        state { it.copy(coreQrStatus = st) }
-                    }
-                    if (st == "confirmed") {
-                        refresh()
+                    state { it.copy(qrRemainingSeconds = ((expires - now() + 999) / 1000).coerceAtLeast(0).toInt()) }
+                    if (runInterruptible(io) { login.poll() }) {
+                        val credentials = runInterruptible(io) { login.credentials() }
+                        finishLogin(g, credentials)
                         return@launch
                     }
-                    if (st == "expired" || st == "canceled") break
+                    state { it.copy(coreQrStatus = "scanned") }
                 }
                 if (current(g)) state { it.copy(qrBytes = null, qrRemainingSeconds = 0, coreQrStatus = "expired") }
             } catch (cancelled: CancellationException) { throw cancelled }
