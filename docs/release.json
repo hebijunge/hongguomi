@@ -24,32 +24,18 @@
   "assetCount": 18,
   "assets": [
     {
-      "key": "mobile-arm64",
+      "key": "android-arm64",
       "name": "HongguomiMobile-4.0.0-arm64-v8a.apk",
       "size": 13087390,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-arm64-v8a.apk",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-arm64-v8a.apk"
     },
     {
-      "key": "mobile-armv7",
+      "key": "android-armv7",
       "name": "HongguomiMobile-4.0.0-armeabi-v7a.apk",
       "size": 12036124,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-armeabi-v7a.apk",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-armeabi-v7a.apk"
-    },
-    {
-      "key": "car-arm64",
-      "name": "HongguomiCar-4.0.0-arm64-v8a.apk",
-      "size": 13087370,
-      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-arm64-v8a.apk",
-      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-arm64-v8a.apk"
-    },
-    {
-      "key": "car-armv7",
-      "name": "HongguomiCar-4.0.0-armeabi-v7a.apk",
-      "size": 12036132,
-      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-armeabi-v7a.apk",
-      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-armeabi-v7a.apk"
     },
     {
       "key": "tv",

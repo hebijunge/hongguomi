@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 import 'package:lvguo_mobile/core/adaptive/adaptive_scope.dart';
 import 'package:lvguo_mobile/core/adaptive/device.dart';
 import 'package:lvguo_mobile/core/adaptive/input_mode.dart';
@@ -42,80 +41,46 @@ Widget _wrap({
 }
 
 void main() {
-  group('S1.6 PerfTier glass degradation', () {
-    testWidgets('LiquidGlass low tier: opaque, no GlassContainer/BackdropFilter', (tester) async {
+  group('S1.6 lightweight solid surfaces (no glass/blur)', () {
+    testWidgets('LiquidGlass and LiquidSheet never use BackdropFilter or ImageFiltered', (tester) async {
       await _applySize(tester, const Size(360, 760));
-      await tester.pumpWidget(_wrap(
-        size: const Size(360, 760),
-        tier: PerfTier.low,
-        child: const Scaffold(
-          body: Center(child: LiquidGlass(child: Text('玻璃卡片'))),
-        ),
-      ));
-      expect(find.text('玻璃卡片'), findsOneWidget);
-      expect(find.byType(lgw.GlassContainer), findsNothing);
-      expect(find.byType(BackdropFilter), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('LiquidGlass mid tier: keeps lightweight BackdropFilter without shader container', (tester) async {
-      await _applySize(tester, const Size(360, 760));
-      await tester.pumpWidget(_wrap(
-        size: const Size(360, 760),
-        tier: PerfTier.mid,
-        child: const Scaffold(
-          body: Center(child: LiquidGlass(child: Text('玻璃卡片'))),
-        ),
-      ));
-      expect(find.text('玻璃卡片'), findsOneWidget);
-      expect(find.byType(lgw.GlassContainer), findsNothing);
-      expect(find.byType(BackdropFilter), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('LiquidSheet low tier: no BackdropFilter; mid tier: light blur', (tester) async {
-      await _applySize(tester, const Size(360, 760));
-      await tester.pumpWidget(_wrap(
-        size: const Size(360, 760),
-        tier: PerfTier.low,
-        child: const Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: LiquidSheet(child: Text('底部面板')),
+      for (final tier in PerfTier.values) {
+        await tester.pumpWidget(_wrap(
+          size: const Size(360, 760),
+          tier: tier,
+          child: Scaffold(
+            body: Column(
+              children: [
+                const Expanded(child: Center(child: LiquidGlass(child: Text('卡片')))),
+                const LiquidSheet(child: Text('底部面板')),
+              ],
+            ),
           ),
-        ),
-      ));
-      expect(find.text('底部面板'), findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNothing);
-
-      await tester.pumpWidget(_wrap(
-        size: const Size(360, 760),
-        tier: PerfTier.mid,
-        child: const Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: LiquidSheet(child: Text('底部面板')),
-          ),
-        ),
-      ));
-      expect(find.byType(BackdropFilter), findsOneWidget);
-      expect(tester.takeException(), isNull);
+        ));
+        expect(find.text('卡片'), findsOneWidget);
+        expect(find.text('底部面板'), findsOneWidget);
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     });
 
-    testWidgets('AdaptiveProgressiveBlur low tier is disabled', (tester) async {
+    testWidgets('TopProgressiveHeader uses solid gradient only', (tester) async {
       await _applySize(tester, const Size(360, 760));
       await tester.pumpWidget(_wrap(
         size: const Size(360, 760),
-        tier: PerfTier.low,
+        tier: PerfTier.high,
         child: const Scaffold(
-          body: Stack(children: [AdaptiveProgressiveBlur(maxSigma: 22)]),
+          body: Stack(children: [TopProgressiveHeader(child: Text('标题'))]),
         ),
       ));
-      expect(find.byType(lgw.ProgressiveBlur), findsNothing);
+      expect(find.text('标题'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(find.byType(ImageFiltered), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('LvguoAdaptive.blurSigma & perfTierOf follow AdaptiveScope', (tester) async {
+    testWidgets('perfTierOf follows AdaptiveScope', (tester) async {
       final values = <String>[];
       for (final tier in PerfTier.values) {
         await tester.pumpWidget(_wrap(
@@ -124,14 +89,14 @@ void main() {
           child: Scaffold(
             body: Builder(
               builder: (context) {
-                values.add('${tier.name}:${LvguoAdaptive.perfTierOf(context).name}:${LvguoAdaptive.blurSigma(context, 28)}');
+                values.add('${tier.name}:${LvguoAdaptive.perfTierOf(context).name}');
                 return const SizedBox.shrink();
               },
             ),
           ),
         ));
       }
-      expect(values, containsAll(<String>['low:low:0.0', 'mid:mid:14.0', 'high:high:28.0']));
+      expect(values, containsAll(<String>['low:low', 'mid:mid', 'high:high']));
     });
   });
 

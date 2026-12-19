@@ -1,7 +1,7 @@
 name: lvguo_mobile
-description: "绿果移动版 — 基于 Flutter 与 lvguo-core 的跨端短剧客户端（Android 手机 / 平板 & iOS / iPadOS）"
+description: "红果迷移动版 — 基于 Flutter 与 lvguo-core 的跨端短剧客户端（Android 手机 / 平板 / 车机）"
 publish_to: 'none'
-version: 4.0.0+4000
+version: 4.0.1+10026
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -17,7 +17,6 @@ dependencies:
   shared_preferences: ^2.3.2
   url_launcher: ^6.3.1
   wakelock_plus: ^1.2.8
-  liquid_glass_widgets: ^1.26.1
 
 dev_dependencies:
   flutter_test:
@@ -29,3 +28,8 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/emoji/
+
+# 起播缓冲门槛对齐官方 500ms/1000ms（仅修改 ExoPlayer DefaultLoadControl）
+dependency_overrides:
+  video_player_android:
+    path: third_party/video_player_android

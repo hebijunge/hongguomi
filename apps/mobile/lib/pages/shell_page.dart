@@ -1,10 +1,7 @@
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
-import '../core/adaptive/adaptive_scope.dart';
 import '../core/adaptive/perf_tier.dart';
 import '../core/adaptive/window_size.dart';
 import '../core/app_state.dart';
@@ -214,7 +211,6 @@ class _ShellPageState extends State<ShellPage> {
     final c = LvguoColors.of(context);
     final window = LvguoAdaptive.windowOf(context);
     final perfTier = LvguoAdaptive.perfTierOf(context);
-    final showCarHint = AdaptiveScope.maybeOf(context)?.device.isCarForm ?? false;
     final isFeedDark = _index == 1;
     final darkBar = isFeedDark || c.isDark;
 
@@ -275,7 +271,6 @@ class _ShellPageState extends State<ShellPage> {
           tabs: _tabs,
           onTabSelected: _switchTab,
           body: body,
-          showCarHint: showCarHint,
           isFeedDark: isFeedDark,
           darkBar: darkBar,
           brightnessOverride: _barBrightness,
@@ -294,7 +289,6 @@ class AdaptiveShellScaffold extends StatelessWidget {
   final List<(ModernIconType, String)> tabs;
   final ValueChanged<int> onTabSelected;
   final Widget body;
-  final bool showCarHint;
   final bool isFeedDark;
   final bool darkBar;
   final ValueListenable<Brightness>? brightnessOverride;
@@ -307,35 +301,10 @@ class AdaptiveShellScaffold extends StatelessWidget {
     required this.tabs,
     required this.onTabSelected,
     required this.body,
-    this.showCarHint = false,
     this.isFeedDark = false,
     this.darkBar = false,
     this.brightnessOverride,
   });
-
-  Widget _carHintBanner(LvguoColors c, EdgeInsets padding) {
-    return Positioned(
-      top: padding.top + 8,
-      left: 0,
-      right: 0,
-      child: IgnorePointer(
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: c.surface,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(color: c.sep),
-            ),
-            child: Text(
-              '行车请注意安全，建议驻车观看',
-              style: TextStyle(color: c.t2, fontSize: 11.5, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -356,7 +325,6 @@ class AdaptiveShellScaffold extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             body,
-            if (showCarHint) _carHintBanner(c, padding),
             if (showBottomNav)
               Positioned(
                 key: const ValueKey('shell-bottom-nav'),
@@ -385,7 +353,6 @@ class AdaptiveShellScaffold extends StatelessWidget {
               Expanded(child: body),
             ],
           ),
-          if (showCarHint) _carHintBanner(c, padding),
           Positioned(
             key: ValueKey(expanded ? 'shell-sidebar-nav' : 'shell-rail-nav'),
             left: 8,
@@ -405,50 +372,6 @@ class AdaptiveShellScaffold extends StatelessWidget {
     Color activeColor,
     Color inactiveColor,
   ) {
-    // high 档保留 liquid_glass_widgets 原生 GlassTabBar；mid/low 走轻量抗降级胶囊
-    if (perfTier == PerfTier.high) {
-      return RepaintBoundary(
-        child: lgw.GlassTabBar.bottom(
-          tabs: List.generate(tabs.length, (i) {
-            final t = tabs[i];
-            return lgw.GlassTab(
-              label: t.$2,
-              icon: ModernIcon(t.$1, size: 22, active: false, color: inactiveColor),
-              activeIcon: ModernIcon(t.$1, size: 22, active: true, color: activeColor),
-            );
-          }),
-          selectedIndex: selectedIndex,
-          onTabSelected: onTabSelected,
-          quality: lgw.GlassQuality.premium,
-          backgroundQuality: lgw.GlassQuality.premium,
-          platformViewBackdrop: isFeedDark,
-          enableBlend: true,
-          showIndicator: true,
-          indicatorColor: darkBar
-              ? Colors.white.withValues(alpha: 0.26)
-              : c.accent.withValues(alpha: 0.18),
-          indicatorSettings: lgw.LiquidGlassSettings(
-            thickness: 26,
-            blur: 6,
-            glassColor: darkBar
-                ? Colors.white.withValues(alpha: 0.20)
-                : c.accent.withValues(alpha: 0.14),
-            lightIntensity: 1.35,
-            ambientStrength: 0.55,
-          ),
-          barHeight: 62,
-          horizontalPadding: 12,
-          verticalPadding: 8,
-          iconLabelSpacing: 3,
-          labelFontSize: 11,
-          selectedIconColor: activeColor,
-          unselectedIconColor: inactiveColor,
-          selectedLabelColor: activeColor,
-          unselectedLabelColor: inactiveColor,
-          brightnessOverride: brightnessOverride,
-        ),
-      );
-    }
     return _FallbackCapsuleTabBar(
       tabs: tabs,
       selectedIndex: selectedIndex,
@@ -457,7 +380,6 @@ class AdaptiveShellScaffold extends StatelessWidget {
       inactiveColor: inactiveColor,
       darkBar: darkBar,
       isDark: c.isDark,
-      perfTier: perfTier,
       c: c,
     );
   }
@@ -607,7 +529,7 @@ class AdaptiveShellScaffold extends StatelessWidget {
   }
 }
 
-/// 无 shader 的底部胶囊导航（PerfTier mid/low）：mid 仅保留轻量 BackdropFilter，low 完全不透明。
+/// 实底底部胶囊导航：无 shader、无 BackdropFilter。
 class _FallbackCapsuleTabBar extends StatelessWidget {
   final List<(ModernIconType, String)> tabs;
   final int selectedIndex;
@@ -616,7 +538,6 @@ class _FallbackCapsuleTabBar extends StatelessWidget {
   final Color inactiveColor;
   final bool darkBar;
   final bool isDark;
-  final PerfTier perfTier;
   final LvguoColors c;
 
   const _FallbackCapsuleTabBar({
@@ -627,16 +548,12 @@ class _FallbackCapsuleTabBar extends StatelessWidget {
     required this.inactiveColor,
     required this.darkBar,
     required this.isDark,
-    required this.perfTier,
     required this.c,
   });
 
   @override
   Widget build(BuildContext context) {
-    final low = perfTier == PerfTier.low;
-    final bg = low
-        ? (darkBar ? const Color(0xFF111614) : c.opaqueDock)
-        : (darkBar ? const Color(0xE6161B19) : const Color(0xF2FFFFFF));
+    final bg = darkBar ? const Color(0xFF111614) : c.opaqueDock;
     final row = Container(
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -647,15 +564,13 @@ class _FallbackCapsuleTabBar extends StatelessWidget {
           color: darkBar ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.06),
           width: 0.7,
         ),
-        boxShadow: low
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.10),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: List.generate(tabs.length, (i) {
@@ -703,19 +618,9 @@ class _FallbackCapsuleTabBar extends StatelessWidget {
       ),
     );
 
-    final Widget inner = low
-        ? row
-        : ClipRRect(
-            borderRadius: BorderRadius.circular(31),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: row,
-            ),
-          );
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: inner,
+      child: row,
     );
   }
 }

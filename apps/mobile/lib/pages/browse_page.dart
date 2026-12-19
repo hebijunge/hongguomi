@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 import '../core/format.dart';
 import '../core/lvguo_core.dart';
 import '../core/theme.dart';
@@ -622,7 +621,7 @@ class _BrowsePageState extends State<BrowsePage> {
         child: Stack(
           children: [
             bodyContent,
-            // 仅在列表向下滚动时于状态栏区域使用渐进模糊（PerfTier low 自动禁用）
+            // 列表向下滚动时在状态栏区域叠加纯色渐变（无模糊滤镜）
             Positioned(
               top: 0,
               left: expanded ? 244 : 0,
@@ -635,10 +634,14 @@ class _BrowsePageState extends State<BrowsePage> {
                     final offset = _scroll.hasClients ? _scroll.offset : 0.0;
                     final t = (offset / 32.0).clamp(0.0, 1.0);
                     if (t <= 0.01) return const SizedBox.shrink();
-                    return AdaptiveProgressiveBlur(
-                      maxSigma: 18 * t,
-                      falloff: 1.2,
-                      direction: lgw.ProgressiveBlurDirection.topToBottom,
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [c.bg.withValues(alpha: 0.96 * t), c.bg.withValues(alpha: 0.0)],
+                        ),
+                      ),
                     );
                   },
                 ),

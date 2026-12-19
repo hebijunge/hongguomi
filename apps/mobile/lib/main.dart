@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'core/app_state.dart';
 import 'core/download_policy.dart';
 import 'core/adaptive/adaptive_scope.dart';
@@ -21,15 +20,7 @@ Future<void> main() async {
       systemNavigationBarColor: Colors.transparent,
     ),
   );
-  await LiquidGlassWidgets.initialize();
-  await ProgressiveBlur.preload();
-  runApp(
-    LiquidGlassWidgets.wrap(
-      brightnessResolver: Theme.maybeBrightnessOf,
-      theme: const GlassThemeData.ios27(),
-      child: const LvguoMobileApp(),
-    ),
-  );
+  runApp(const LvguoMobileApp());
 }
 
 class LvguoMobileApp extends StatefulWidget {

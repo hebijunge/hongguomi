@@ -28,17 +28,23 @@ DEFAULT_PROXY_HOSTS = [
     "git.951959483.xyz",
 ]
 
-ASSET_KEYS = [
-    ("mobile-arm64", r"^HongguomiMobile-.+-arm64-v8a\.apk$"),
-    ("mobile-armv7", r"^HongguomiMobile-.+-armeabi-v7a\.apk$"),
-    ("car-arm64", r"^HongguomiCar-.+-arm64-v8a\.apk$"),
-    ("car-armv7", r"^HongguomiCar-.+-armeabi-v7a\.apk$"),
-    ("tv", r"^HongguomiTV-.+\.zip$"),
-    ("pc-win", r"^HongguomiPC-.+-win\.zip$"),
-    ("pc-macos", r"^HongguomiPC-.+-macOS\.zip$"),
-    ("pc-linux-amd64", r"^HongguomiPC-.+-linux-amd64\.tar\.gz$"),
-    ("web-win-x64", r"^hongguomi-web-.+-windows-x64\.zip$"),
-    ("web-linux-amd64", r"^hongguomi-web-.+-linux-amd64\.tar\.gz$"),
+ASSET_RULES = [
+    ("android-arm64", [
+        r"^Hongguomi-[0-9].+-arm64-v8a\.apk$",
+        r"^HongguomiMobile-.+-arm64-v8a\.apk$",
+        r"^HongguomiCar-.+-arm64-v8a\.apk$",
+    ]),
+    ("android-armv7", [
+        r"^Hongguomi-[0-9].+-armeabi-v7a\.apk$",
+        r"^HongguomiMobile-.+-armeabi-v7a\.apk$",
+        r"^HongguomiCar-.+-armeabi-v7a\.apk$",
+    ]),
+    ("tv", [r"^HongguomiTV-.+\.zip$"]),
+    ("pc-win", [r"^HongguomiPC-.+-win\.zip$"]),
+    ("pc-macos", [r"^HongguomiPC-.+-macOS\.zip$"]),
+    ("pc-linux-amd64", [r"^HongguomiPC-.+-linux-amd64\.tar\.gz$"]),
+    ("web-win-x64", [r"^hongguomi-web-.+-windows-x64\.zip$"]),
+    ("web-linux-amd64", [r"^hongguomi-web-.+-linux-amd64\.tar\.gz$"]),
 ]
 
 
@@ -105,8 +111,12 @@ def build_payload(repo, tag, token, ctx):
 
     rel_assets = rel.get("assets") or []
     assets = []
-    for key, pattern in ASSET_KEYS:
-        hit = next((a for a in rel_assets if re.match(pattern, a.get("name", ""))), None)
+    for key, patterns in ASSET_RULES:
+        hit = None
+        for pattern in patterns:
+            hit = next((a for a in rel_assets if re.match(pattern, a.get("name", ""))), None)
+            if hit:
+                break
         if not hit:
             print(f"warning: missing asset for {key}", file=sys.stderr)
             continue

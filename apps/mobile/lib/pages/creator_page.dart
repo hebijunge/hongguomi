@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -148,7 +147,6 @@ class _CreatorPageState extends State<CreatorPage> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final c = LvguoColors.of(context);
     final window = LvguoAdaptive.windowOf(context);
-    final heroBlur = LvguoAdaptive.blurSigma(context, 22);
     final topPad = MediaQuery.paddingOf(context).top;
     final name = (_profile['name'] ?? widget.name).toString();
     final role = (_profile['role'] ?? widget.role).toString();
@@ -177,20 +175,11 @@ class _CreatorPageState extends State<CreatorPage> with SingleTickerProviderStat
                 if (heroBg.isNotEmpty)
                   Positioned.fill(
                     child: ClipRect(
-                      child: heroBlur <= 0.01
-                          ? CachedNetworkImage(
-                              imageUrl: heroBg,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF2B2220)),
-                            )
-                          : ImageFiltered(
-                              imageFilter: ImageFilter.blur(sigmaX: heroBlur, sigmaY: heroBlur),
-                              child: CachedNetworkImage(
-                                imageUrl: heroBg,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF2B2220)),
-                              ),
-                            ),
+                      child: CachedNetworkImage(
+                        imageUrl: heroBg,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF2B2220)),
+                      ),
                     ),
                   )
                 else

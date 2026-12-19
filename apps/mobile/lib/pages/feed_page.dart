@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -1030,7 +1029,6 @@ class _FeedPageState extends State<FeedPage> {
     final sid = pickId(it);
     final detail = _detailCache[sid];
     final ctrl = _controllers[i];
-    final cover = pickCover(it);
     final title = pickTitle(it);
     final rawEp = pickEpisodeCount(it);
     final detailEps = detail?['episodes'] is List ? (detail!['episodes'] as List).length : 0;
@@ -1090,15 +1088,7 @@ class _FeedPageState extends State<FeedPage> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (cover.isNotEmpty) ...[
-            ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
-              ),
-            ),
-            ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
-          ],
+          const ColoredBox(color: Colors.black),
           if (ready)
             FittedBox(
               fit: _fitMode == 0
@@ -1189,14 +1179,7 @@ class _FeedPageState extends State<FeedPage> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (cover.isNotEmpty)
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 38, sigmaY: 38),
-            child: Opacity(
-              opacity: isTab ? 0.45 : 0.36,
-              child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
-            ),
-          ),
+        const ColoredBox(color: Colors.black),
         if (isTab)
           Center(
             child: AspectRatio(

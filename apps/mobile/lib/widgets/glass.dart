@@ -1,15 +1,13 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 import '../core/adaptive/perf_tier.dart';
 import '../core/format.dart';
 import '../core/native_bridge.dart';
 import '../core/theme.dart';
 
-/// 氛围光晕液态画布背景：让上层液态玻璃拥有真实的透光、折射与层次感
+/// 纯色页面背景（已移除液态玻璃与氛围光晕，降低低端机 GPU 合成压力）
 class LiquidBackground extends StatelessWidget {
   final Widget child;
   const LiquidBackground({super.key, required this.child});
@@ -17,59 +15,11 @@ class LiquidBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LvguoColors.of(context);
-    final tier = LvguoAdaptive.perfTierOf(context);
-    // 低性能档跳过氛围光晕叠加层，减少大面积渐变合成开销
-    if (tier == PerfTier.low) {
-      return ColoredBox(color: c.bg, child: child);
-    }
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        RepaintBoundary(
-          child: IgnorePointer(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(color: c.bg),
-                Positioned(
-                  top: -110,
-                  left: -80,
-                  child: Container(
-                    width: 340,
-                    height: 340,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [c.ambientOrb1, c.ambientOrb1.withValues(alpha: 0)],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 90,
-                  right: -100,
-                  child: Container(
-                    width: 300,
-                    height: 300,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [c.ambientOrb2, c.ambientOrb2.withValues(alpha: 0)],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
+    return ColoredBox(color: c.bg, child: child);
   }
 }
 
-/// 基于 liquid_glass_widgets 原生 GlassContainer 的液态玻璃封装（零自定义假玻璃盒子）
+/// 轻量实底容器：保留旧类名兼容调用方，不再使用液态玻璃 shader 或模糊。
 class LiquidGlass extends StatelessWidget {
   final Widget child;
   final BorderRadius borderRadius;
@@ -102,71 +52,21 @@ class LiquidGlass extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LvguoColors.of(context);
     final isDark = darkOverride || c.isDark;
-    final r = borderRadius.topLeft.x;
-    final tier = LvguoAdaptive.perfTierOf(context);
-    final glassColor = color ??
-        (isDark
-            ? Colors.white.withValues(alpha: clear ? 0.10 : 0.14)
-            : Colors.white.withValues(alpha: clear ? 0.42 : 0.58));
-
-    // PerfTier.low：禁用液态玻璃 shader 与模糊，改用不透明表面 + 轻描边
-    if (tier == PerfTier.low) {
-      final opaque = color != null
-          ? Color.alphaBlend(color!, c.opaqueSurface)
-          : (isDark ? c.opaqueSurface : Colors.white);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: opaque,
-          borderRadius: borderRadius,
-          border: showBorder
-              ? Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.06),
-                  width: 0.7,
-                )
-              : null,
-          boxShadow: boxShadow,
-        ),
-        child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-      );
-    }
-
-    // PerfTier.mid：关闭 shader，保留轻量 BackdropFilter 减弱模糊
-    if (tier == PerfTier.mid) {
-      return ClipRRect(
+    final base = isDark ? c.opaqueSurface : Colors.white;
+    final effective = color == null ? base : Color.alphaBlend(color!, base);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: effective,
         borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color.alphaBlend(glassColor, c.surface),
-              borderRadius: borderRadius,
-              border: showBorder
-                  ? Border.all(
-                      color: isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.6),
-                      width: 0.7,
-                    )
-                  : null,
-              boxShadow: boxShadow,
-            ),
-            child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
-          ),
-        ),
-      );
-    }
-
-    return lgw.GlassContainer(
-      useOwnLayer: true,
-      quality: lgw.GlassQuality.premium,
-      padding: padding,
-      shape: lgw.LiquidRoundedSuperellipse(borderRadius: r),
-      settings: lgw.LiquidGlassSettings(
-        thickness: clear ? 18 : 26,
-        blur: blur.clamp(6.0, 22.0),
-        glassColor: glassColor,
-        lightIntensity: isDark ? 1.15 : 1.35,
-        ambientStrength: isDark ? 0.45 : 0.55,
+        border: showBorder
+            ? Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.06),
+                width: 0.7,
+              )
+            : null,
+        boxShadow: boxShadow,
       ),
-      child: child,
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
     );
   }
 }
@@ -218,8 +118,7 @@ void showLvguoToast(
   );
 }
 
-/// 顶部渐进毛玻璃栏（仅使用 liquid_glass_widgets 原生单 Pass GPU ProgressiveBlur）
-/// 强模糊 + 轻透渐变底纱：确保标题清晰不与下方滚动文字重叠，同时下沿自然无级消融无硬边
+/// 顶部渐变遮罩栏：无模糊滤镜，仅用纯色渐变保证标题可读与滚动内容自然消融。
 class TopProgressiveHeader extends StatelessWidget {
   final Widget child;
   final double fadeTail;
@@ -236,38 +135,25 @@ class TopProgressiveHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = LvguoColors.of(context);
     final topPad = MediaQuery.paddingOf(context).top;
-    final tier = LvguoAdaptive.perfTierOf(context);
-    final low = tier == PerfTier.low;
-
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
           bottom: -fadeTail,
           child: IgnorePointer(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                AdaptiveProgressiveBlur(
-                  maxSigma: maxSigma,
-                  falloff: 1.2,
-                  direction: lgw.ProgressiveBlurDirection.topToBottom,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    c.bg.withValues(alpha: 0.96),
+                    c.bg.withValues(alpha: 0.82),
+                    c.bg.withValues(alpha: 0.0),
+                  ],
+                  stops: const [0.0, 0.58, 1.0],
                 ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        c.bg.withValues(alpha: low ? 0.98 : (c.isDark ? 0.78 : 0.82)),
-                        c.bg.withValues(alpha: low ? 0.86 : (c.isDark ? 0.44 : 0.48)),
-                        c.bg.withValues(alpha: 0.0),
-                      ],
-                      stops: const [0.0, 0.58, 1.0],
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -286,33 +172,6 @@ class TopProgressiveHeader extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// PerfTier 感知的渐进模糊：high 原样；mid 减弱到 40%；low 直接禁用（返回占位）。
-class AdaptiveProgressiveBlur extends StatelessWidget {
-  final double maxSigma;
-  final double falloff;
-  final lgw.ProgressiveBlurDirection direction;
-
-  const AdaptiveProgressiveBlur({
-    super.key,
-    this.maxSigma = 22,
-    this.falloff = 1.2,
-    this.direction = lgw.ProgressiveBlurDirection.topToBottom,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tier = LvguoAdaptive.perfTierOf(context);
-    if (tier == PerfTier.low) return const SizedBox.shrink();
-    final sigma = tier == PerfTier.mid ? (maxSigma * 0.4).clamp(0.0, 10.0) : maxSigma;
-    if (sigma <= 0.01) return const SizedBox.shrink();
-    return lgw.ProgressiveBlur(
-      maxSigma: sigma,
-      falloff: falloff,
-      direction: direction,
     );
   }
 }
@@ -716,90 +575,32 @@ class LiquidSheet extends StatelessWidget {
     final c = LvguoColors.of(context);
     final isDark = darkOverride || c.isDark;
     final safeBot = MediaQuery.paddingOf(context).bottom;
-    final tier = LvguoAdaptive.perfTierOf(context);
-    final low = tier == PerfTier.low;
     final radius = floating
         ? BorderRadius.circular(24)
         : const BorderRadius.vertical(top: Radius.circular(24));
-
-    final sheet = Container(
-      height: height,
-      padding: padding,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        color: low
-            ? (isDark ? c.opaqueSurface : Colors.white)
-            : (isDark
-                ? (tier == PerfTier.mid ? const Color(0xE612171E) : const Color(0xD212171E))
-                : (tier == PerfTier.mid ? const Color(0xF4FFFFFF) : const Color(0xEBFFFFFF))),
-        gradient: low
-            ? null
-            : LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.13),
-                        Colors.white.withValues(alpha: 0.04),
-                        Colors.white.withValues(alpha: 0.06),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.96),
-                        Colors.white.withValues(alpha: 0.84),
-                        Colors.white.withValues(alpha: 0.90),
-                      ],
-              ),
-        border: floating
-            ? Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: low ? 0.10 : 0.22)
-                    : (low ? Colors.black.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.85)),
-                width: 0.9,
-              )
-            : Border(
-                top: BorderSide(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: low ? 0.10 : 0.18)
-                      : (low ? Colors.black.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.85)),
-                  width: 0.8,
-                ),
-              ),
-      ),
-      child: child,
-    );
-
-    final Widget surface = low
-        ? ClipRRect(borderRadius: radius, child: sheet)
-        : ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(
-                sigmaX: tier == PerfTier.mid ? 12 : 32,
-                sigmaY: tier == PerfTier.mid ? 12 : 32,
-              ),
-              child: sheet,
-            ),
-          );
+    final borderColor = isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.06);
 
     return Padding(
-      padding: floating
-          ? EdgeInsets.fromLTRB(10, 0, 10, 10 + safeBot)
-          : EdgeInsets.zero,
+      padding: floating ? EdgeInsets.fromLTRB(10, 0, 10, 10 + safeBot) : EdgeInsets.zero,
       child: Container(
+        height: height,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: radius,
-          boxShadow: low
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.56 : 0.16),
-                    blurRadius: 34,
-                    spreadRadius: -2,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
+          color: isDark ? c.opaqueSurface : Colors.white,
+          border: floating
+              ? Border.all(color: borderColor, width: 0.8)
+              : Border(top: BorderSide(color: borderColor, width: 0.8)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.14),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
-        child: surface,
+        padding: padding,
+        child: child,
       ),
     );
   }
@@ -993,7 +794,7 @@ class _ScrollToTopButtonState extends State<ScrollToTopButton> {
   }
 }
 
-/// PerfTier 感知的圆形玻璃按钮：high 保持原生 GlassButton；mid/low 走轻量绘制。
+/// 轻量圆形按钮：实底 + 细描边，无模糊与 shader。
 class AdaptiveRoundGlassButton extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -1009,46 +810,30 @@ class AdaptiveRoundGlassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = LvguoColors.of(context);
-    final tier = LvguoAdaptive.perfTierOf(context);
-    if (tier == PerfTier.high) {
-      return lgw.GlassButton(
-        icon: child,
-        onTap: onTap ?? () {},
-        width: size,
-        height: size,
-        useOwnLayer: true,
-        quality: lgw.GlassQuality.premium,
-      );
-    }
-    final low = tier == PerfTier.low;
-    final bg = low
-        ? c.opaqueSurface
-        : (c.isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.86));
-    final box = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: c.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.06),
-          width: 0.7,
-        ),
-      ),
-      child: child,
-    );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: low
-          ? box
-          : ClipOval(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: box,
-              ),
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.isDark ? const Color(0xFF1B211F) : Colors.white,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: c.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.06),
+            width: 0.7,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: c.isDark ? 0.28 : 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
+          ],
+        ),
+        child: child,
+      ),
     );
   }
 }

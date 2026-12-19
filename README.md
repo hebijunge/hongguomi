@@ -6,7 +6,7 @@
 
 **基于统一核心 `lvguo-core` 的多端短剧客户端：手机 · 平板 · 车机 · Android TV · 华为智慧屏 · Windows PC**
 
-当前版本：**红果迷 4.0.0** · 核心 **`lvguo-core` 1.6.0（ABI v1）**
+当前版本：**红果迷 4.0.1** · 核心 **`lvguo-core` 1.6.0（ABI v1）**
 
 **[https://hebijunge.github.io/hongguomi/](https://hebijunge.github.io/hongguomi/)**
 
@@ -25,7 +25,7 @@
 
 红果迷（HongguoMi）是一个面向多屏场景的开源短剧客户端。它把请求签名、设备注册、扫码/短信登录、内容检索、CENC 流式解密、多线程断点下载、账号云同步与单文件热更新全部收敛到单一原生动态库 **`lvguo-core`** 中，上层只负责界面与交互：
 
-- **手机 / 平板 / 车机**：同一 Flutter 应用包名 `com.hongguomi.ajun`，`car` flavor 提供车机大屏体验；按窗口宽度 600 / 840dp 断点自适应 1/2/3 栏；支持横竖屏、分屏、画中画、旋转不断播与 `PlayerSession` 播放会话保活。
+- **手机 / 平板 / 车机**：同一个 Flutter 通用安装包 `com.hongguomi.ajun`（手机 / 平板 / 车机合一）；按窗口宽度 600 / 840dp 断点自适应 1/2/3 栏；支持横竖屏、分屏、画中画、旋转不断播与 `PlayerSession` 播放会话保活。
 - **Android TV / 华为智慧屏 4.3**：原生 Java 壳，包名 `com.hongguomi.ajun.tv`；方向键焦点导航 + 指针遥控（悬停/点击/滚轮）双模式；Media3 硬解与本地 CENC 解密流；局域网手机扫码遥控。
 - **Windows PC**：极薄 Rust 宿主 + 共享 Web UI（红果迷PC）；系统 WebView 无边框窗口、窗口几何记忆、高 DPI 适配、`mpv` 独立硬解、CAS/FSR/Anime4K 画质增强与批量离线下载。
 
@@ -39,14 +39,14 @@
 
 | 产品 | 覆盖端 | 包名 / 标识 | 技术栈 |
 | --- | --- | --- | --- |
-| **红果迷** | 手机、平板、车机 | `com.hongguomi.ajun`（car flavor 同包名） | Flutter 3.44+ · `dart:ffi` |
+| **红果迷** | 手机、平板、车机（通用包） | `com.hongguomi.ajun` | Flutter 3.44+ · `dart:ffi` |
 | **红果迷 TV / 智慧屏** | Android TV、投影盒子、华为智慧屏 4.3 | `com.hongguomi.ajun.tv` | Java 原生壳 · JNI · Media3 |
-| **红果迷PC** | Windows 10/11（x64） | `HongguomiPC.exe` / `HongguomiPC-Setup-4.0.0-win.exe` | Rust 宿主 + Web UI · C-ABI |
+| **红果迷PC** | Windows 10/11（x64） | `HongguomiPC.exe` / `HongguomiPC-Setup-4.0.1-win.exe` | Rust 宿主 + Web UI · C-ABI |
 
 ## 功能特性
 
 - **统一核心**：`lvguo-core` 提供 C-ABI / Android JNI / 本地 HTTP RPC 三种入口，业务统一为 Action + JSON。
-- **多屏自适应**：手机竖屏胶囊导航、横屏/平板左侧 rail/侧栏、详情双栏、网格按宽度自动列数；车机非阻塞安全提示；性能分级自动降级模糊/着色器。
+- **多屏自适应**：手机竖屏胶囊导航、横屏/平板左侧 rail/侧栏、详情双栏、网格按宽度自动列数；Android 端已移除液态玻璃与模糊滤镜，使用实底轻量界面降低低端机 GPU 压力。
 - **分屏 / 旋转 / PiP**：Activity 不重建，`PlayerSession` 持有播放器控制器与预载队列，同剧重入 0ms 续播；支持画中画、音频焦点暂停恢复、方向盘/媒体键。
 - **TV / 智慧屏交互**：方向键分区焦点、焦点记忆与返回分层；`InputRouter` 支持指针遥控悬停/点击/滚轮/播放页控制；设置页内置接口自检与播放诊断。
 - **流式解密播放**：本地 `/media/:vid.mp4` 网关按 Range 边拉边解（AES-128-CTR），不落盘；自动跳过 ByteVC2，优先 H.264 兼容档。
@@ -67,7 +67,7 @@ flowchart LR
 
     subgraph HOST["宿主层"]
         TVHost["hosts/android-tv<br/>方向键 · 指针 InputRouter"]
-        MobileHost["apps/mobile<br/>PlayerSession · 自适应窗口 · car flavor"]
+        MobileHost["apps/mobile<br/>PlayerSession · 自适应窗口 · 手机/平板/车机通用"]
         PCHost["hosts/pc · hosts/web · hosts/common<br/>内嵌资源 · 热更加载器"]
     end
 
@@ -89,10 +89,10 @@ flowchart LR
 ```text
 .
 ├─ core/                    # lvguo-core 1.6.0（Rust：签名/协议/CENC/下载/更新/诊断）
-├─ apps/mobile/             # Flutter 应用（手机 / 平板 / 车机，car flavor）
+├─ apps/mobile/             # Flutter 应用（手机 / 平板 / 车机通用包）
 │  ├─ lib/core/adaptive/    # 窗口分级、设备画像、输入模式、PerfTier
 │  ├─ lib/core/player_session.dart
-│  └─ android/              # com.hongguomi.ajun（mobile + car flavor）
+│  └─ android/              # com.hongguomi.ajun（单一通用 APK）
 ├─ hosts/
 │  ├─ android-tv/           # TV / 智慧屏原生壳（com.hongguomi.ajun.tv）
 │  ├─ pc/                   # Windows 极薄宿主
@@ -120,16 +120,14 @@ cargo test --workspace --lib
 # Flutter（手机 / 平板 / 车机）
 cd apps/mobile
 flutter pub get && flutter analyze && flutter test
-# 按 ABI 拆分构建（--target-platform android-arm64 / android-arm）
-flutter build apk --release --flavor mobile --target-platform android-arm64
-flutter build apk --release --flavor mobile --target-platform android-arm
-flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car --target-platform android-arm64
-flutter build apk --release --flavor car --dart-define=LVGUO_FORM_FACTOR=car --target-platform android-arm
+# 按 ABI 拆分构建手机 / 平板 / 车机通用 APK（--target-platform android-arm64 / android-arm）
+flutter build apk --release --target-platform android-arm64
+flutter build apk --release --target-platform android-arm
 
 # Android TV / 智慧屏 APK（需先交叉编译 arm64/armv7 liblvguo_core.so）
 cargo build -p lvguo-core --release --target aarch64-linux-android
 cargo build -p lvguo-core --release --target armv7-linux-androideabi
-python3 hosts/android-tv/build_apk.py --version-name 4.0.0 --version-code 4000 --out dist/HongguomiTV-4.0.0.apk
+python3 hosts/android-tv/build_apk.py --version-name 4.0.1 --version-code 10026 --out dist/HongguomiTV-4.0.1.apk
 ```
 
 Android 交叉编译需安装对应 Rust target 与 NDK；TV 打包依赖会优先通过阿里云 Maven 镜像下载并自动回退官方源。完整发布由 `.github/workflows/release.yml` 在推送 `v*`（客户端）或 `core-v*`（Core）标签时执行。

@@ -10,7 +10,7 @@
 
 | 产品 | 适用设备 | 包名 / 标识 | 形态 |
 | --- | --- | --- | --- |
-| **红果迷** | 手机、平板、车机 | `com.hongguomi.ajun` | Flutter 自适应应用（car flavor 提供车机模式） |
+| **红果迷** | 手机、平板、车机 | `com.hongguomi.ajun` | Flutter 自适应通用应用（手机 / 平板 / 车机同一安装包） |
 | **红果迷 TV / 智慧屏** | Android TV、投影盒子、华为智慧屏 4.3 | `com.hongguomi.ajun.tv` | Java 原生 + Media3 大屏应用 |
 | **红果迷PC** | Windows 10/11 | 红果迷PC 安装程序 | Rust 薄宿主 + 共享 Web UI |
 

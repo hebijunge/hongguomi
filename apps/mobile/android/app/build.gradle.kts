@@ -46,16 +46,6 @@ android {
         }
     }
 
-    flavorDimensions += "form"
-    productFlavors {
-        create("mobile") {
-            dimension = "form"
-        }
-        create("car") {
-            dimension = "form"
-        }
-    }
-
     packaging {
         jniLibs {
             useLegacyPackaging = true

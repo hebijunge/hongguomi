@@ -1,10 +1,8 @@
-import 'dart:ui';
 import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 import '../core/adaptive/window_size.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
@@ -591,15 +589,7 @@ class _DetailPageState extends State<DetailPage> with SingleTickerProviderStateM
 
   Widget _heroBackdrop(BuildContext context, String cover) {
     if (cover.isEmpty) return const SizedBox.shrink();
-    final sigma = LvguoAdaptive.blurSigma(context, 28);
-    final img = CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover);
-    if (sigma <= 0.01) return img;
-    return ClipRect(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        child: img,
-      ),
-    );
+    return CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover);
   }
 
   Widget _buildBodyContent(LvguoColors c, WindowSizeClass window, {required bool twoPane}) {
@@ -1223,11 +1213,6 @@ class _DetailPageState extends State<DetailPage> with SingleTickerProviderStateM
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      AdaptiveProgressiveBlur(
-                        maxSigma: 22,
-                        falloff: 1.45,
-                        direction: lgw.ProgressiveBlurDirection.topToBottom,
-                      ),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(

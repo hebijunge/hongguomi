@@ -610,7 +610,7 @@ jobs:
           flutter-version: '3.44.9'
           channel: stable
           cache: true
-      - name: 构建手机/平板与车机 APK
+      - name: 构建 Android 通用 APK（手机 / 平板 / 车机）
         working-directory: apps/mobile
         env:
           VER: ${{ needs.test.outputs.version }}
@@ -624,30 +624,18 @@ jobs:
           mkdir -p ../../out/flutter
           for abi in arm64-v8a armeabi-v7a; do
             if [[ "$abi" == "arm64-v8a" ]]; then TP=android-arm64; else TP=android-arm; fi
-            flutter build apk --release --flavor mobile --target-platform "$TP"
-            cp build/app/outputs/flutter-apk/app-mobile-release.apk "../../out/flutter/HongguomiMobile-${VER}-${abi}.apk"
-            flutter build apk --release --flavor car --target-platform "$TP" --dart-define=LVGUO_FORM_FACTOR=car
-            cp build/app/outputs/flutter-apk/app-car-release.apk "../../out/flutter/HongguomiCar-${VER}-${abi}.apk"
+            flutter build apk --release --target-platform "$TP"
+            cp build/app/outputs/flutter-apk/app-release.apk "../../out/flutter/Hongguomi-${VER}-${abi}.apk"
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: flutter-mobile-arm64
-          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-arm64-v8a.apk
+          name: flutter-android-arm64
+          path: out/flutter/Hongguomi-${{ needs.test.outputs.version }}-arm64-v8a.apk
           archive: false
       - uses: actions/upload-artifact@v7
         with:
-          name: flutter-mobile-armv7
-          path: out/flutter/HongguomiMobile-${{ needs.test.outputs.version }}-armeabi-v7a.apk
-          archive: false
-      - uses: actions/upload-artifact@v7
-        with:
-          name: flutter-car-arm64
-          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-arm64-v8a.apk
-          archive: false
-      - uses: actions/upload-artifact@v7
-        with:
-          name: flutter-car-armv7
-          path: out/flutter/HongguomiCar-${{ needs.test.outputs.version }}-armeabi-v7a.apk
+          name: flutter-android-armv7
+          path: out/flutter/Hongguomi-${{ needs.test.outputs.version }}-armeabi-v7a.apk
           archive: false
 
   summary:
@@ -677,8 +665,7 @@ jobs:
               echo "| 文件名 | 适用平台与用途 | 说明 |"
               echo "| --- | --- | --- |"
               echo "| \`HongguomiTV-${VER}.zip\` | Android 手机 / 电视（64/32 位通用） | 内含 \`HongguomiTV-${VER}.apk\` 与 \`使用说明.txt\`，同时支持 \`arm64-v8a\` 与 \`armeabi-v7a\` |"
-              echo "| \`HongguomiMobile-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 手机 / 平板（按 ABI 拆分） | 单 ABI 包，体积更小，支持横竖屏/分屏/PiP |"
-              echo "| \`HongguomiCar-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 车机（按 ABI 拆分） | 同包名 com.hongguomi.ajun，大触控/车机布局/夜间深色 |"
+              echo "| \`Hongguomi-${VER}-{arm64-v8a,armeabi-v7a}.apk\` | Android 手机 / 平板 / 车机（通用包，按 ABI 拆分） | 单包同包名 com.hongguomi.ajun，自适应布局、大触控与下载策略，无行车提示 |"
               echo "| \`HongguomiPC-${VER}-win.zip\` | Windows 64/32 位统一安装包 | 内含 \`HongguomiPC-Setup-${VER}-win.exe\` 与 \`使用说明.txt\`，避开浏览器裸 exe 拦截 |"
               echo "| \`HongguomiPC-${VER}-macOS.zip\` | macOS Universal 通用镜像包 | 内含 \`HongguomiPC-${VER}-macOS.dmg\` 与 \`使用说明.txt\`（M 系 + Intel） |"
               echo "| \`hongguomi-web-${VER}-macos.tar.gz\` | macOS Web 服务端通用包 | 内含 \`hongguomi-web\`、\`liblvguo_core.dylib\` 与 \`使用说明.txt\` |"
@@ -724,12 +711,10 @@ jobs:
         run: |
           mkdir -p release-assets
           if [[ "$KIND" == "ui" ]]; then
-            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.zip" -o -name "HongguomiMobile-*.apk" -o -name "HongguomiCar-*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
+            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.zip" -o -name "Hongguomi-[0-9]*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
             test -f "release-assets/HongguomiTV-${VER}.zip"
-            test -f "release-assets/HongguomiMobile-${VER}-arm64-v8a.apk"
-            test -f "release-assets/HongguomiMobile-${VER}-armeabi-v7a.apk"
-            test -f "release-assets/HongguomiCar-${VER}-arm64-v8a.apk"
-            test -f "release-assets/HongguomiCar-${VER}-armeabi-v7a.apk"
+            test -f "release-assets/Hongguomi-${VER}-arm64-v8a.apk"
+            test -f "release-assets/Hongguomi-${VER}-armeabi-v7a.apk"
             test -f "release-assets/HongguomiPC-${VER}-win.zip"
             test -f "release-assets/HongguomiPC-${VER}-macOS.zip"
             test -f "release-assets/hongguomi-web-${VER}-macos.tar.gz"
@@ -743,24 +728,16 @@ jobs:
 
           ### 本次更新
 
-          - **Core \`${CORE_VER}\` 能力增强（#62 / #67 / #69 / #70）**：
-            - 新增 \`user.works\`（\`GET /api/user/works\`）红果号主页作品分页接口并透出 cast \`userId\`；\`detail\` 透出收藏/追剧人数 \`collectCount\`；
-            - \`foryou\` / \`home\` 及 \`CoreInitConfig.options\` 新增 \`videoTypePreferences\`，支持透传账号级推荐偏好（\`video_type_preferences_str\`）；
-            - \`download.merge\` 新增**纯 Rust 无损 MP4 重封装引擎**（\`+faststart\`、流式低内存拷贝、参数一致性前置校验与 \`download.merge.status\` 进度查询），Android/iOS 默认及桌面无 \`ffmpeg\` 时自动启用。
-          - **Android TV 体验全面升级（#51 / #55–#61 / #63 / #65 / #66 / #68）**：
-            - 播放器「更多」菜单新增「查看详情」，关闭详情后自动带进度返回原播放器（兼顾刷剧内嵌层）；
-            - 详情页播放按钮显示续播集数、长简介可聚焦展开、十列选集行尾跨行聚焦、热度与收藏量展示，出品方/主演支持按红果号查看全部作品；
-            - 首页「继续观看」标题旁新增「查看全部」快捷入口，全部页补齐进度角标；海报卡片新增季数角标与偏好开关，并修复单/多行标题首行基线对齐；
-            - 弹幕新增「点赞显示阈值」与「1/6 屏」区域；横屏视频禁用氛围背景；修复启动续播查找未看完历史与刷剧非首集延迟写历史。
-          - **Web / PC 详情页同步升级（#64）**：
-            - 详情页拆分「出品」「主演」接入红果号主页作品列表，抽离公共季数解析规则（\`web-ui/shared/season.js\`）与 TV 端保持一致。
-            - 感谢 [@heyvye](https://github.com/heyvye)、[@hebijunge](https://github.com/hebijunge)、[@Cmldgh](https://github.com/Cmldgh) 的贡献与建议。
+          - **Android 通用包**：手机 / 平板 / 车机合并为同一个 APK（\`com.hongguomi.ajun\`），按 ABI 拆分 \`arm64-v8a\` / \`armeabi-v7a\`，移除行车安全提示。
+          - **界面与流畅度**：移除 \`liquid_glass_widgets\` 依赖与全部实时模糊滤镜（BackdropFilter / ImageFiltered），改用实底轻量界面；修复播放设置面板白底白字不清晰的问题。
+          - **播放体验**：起播增加 10s / 12s 超时与失败重试，缓冲 ≥10s 自动重试一次，剩余 45s 预取下一集，改善卡加载与切换等待。
+          - **版本号**：4.0.1（versionCode 10026），支持直接覆盖升级 短剧迷 1.0.25（versionCode 10025）。
+          - **Core \`${CORE_VER}\`**：延续 1.6.0 能力（能力协商 v2、诊断/自检、搜索内容分型、批量预热、下载策略、更新校验与断点续传）。
 
           ### 附件说明
 
           - **Android / TV（64 / 32 位全架构）**：\`HongguomiTV-${VER}.zip\`
-          - **Android 手机 / 平板**：\`HongguomiMobile-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（按 ABI 拆分）
-          - **Android 车机**：\`HongguomiCar-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（同包名，大触控 / 车机布局）
+          - **Android 手机 / 平板 / 车机**：\`Hongguomi-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（通用包，同包名，按 ABI 拆分）
           - **Windows（64 / 32 位通用）**：\`HongguomiPC-${VER}-win.zip\`（含安装向导） / \`hongguomi-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`HongguomiPC-${VER}-macOS.zip\` / \`hongguomi-web-${VER}-macos.tar.gz\`
           - **Linux（x86_64 / x86 / arm64 / armv7）**：\`HongguomiPC-${VER}-linux-*.tar.gz\` / \`hongguomi-web-${VER}-linux-*.tar.gz\`

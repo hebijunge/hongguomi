@@ -2,7 +2,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart' as lgw;
 import '../core/adaptive/window_size.dart';
 import '../core/app_state.dart';
 import '../core/format.dart';
@@ -230,31 +229,12 @@ class _MePageState extends State<MePage> {
                     headerSliverBuilder: (context, innerBoxIsScrolled) {
                       final tabElevated = innerBoxIsScrolled || _tabPinned;
                       return [
-                      // 0. 顶部状态栏占位（仅在头部滚动且吸顶 Tab 尚未接管时启用原生 ProgressiveBlur）
+                      // 0. 顶部状态栏占位（头部滚动时吸顶 Tab 尚未接管）
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _MeStickyTabDelegate(
                           height: topPad,
-                          child: _headerScrolled && !tabElevated
-                              ? IgnorePointer(
-                                  child: Stack(
-                                    clipBehavior: Clip.none,
-                                    children: [
-                                      Positioned(
-                                        top: 0,
-                                        left: 0,
-                                        right: 0,
-                                        bottom: -18,
-                                        child: AdaptiveProgressiveBlur(
-                                          maxSigma: 18,
-                                          falloff: 1.2,
-                                          direction: lgw.ProgressiveBlurDirection.topToBottom,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
+                          child: const SizedBox.shrink(),
                         ),
                       ),
 
@@ -272,7 +252,7 @@ class _MePageState extends State<MePage> {
                         ),
                       ),
 
-                      // 2. 吸顶三栏切换条（静止时完全透明无模糊，吸顶滚动或切换 Tab 保持吸顶时始终由原生 ProgressiveBlur 贯通状态栏平滑消融）
+                      // 2. 吸顶三栏切换条（静止时完全透明无模糊，吸顶滚动或切换 Tab 保持吸顶时使用纯色渐变过渡）
                       SliverPersistentHeader(
                         pinned: true,
                         delegate: _MeStickyTabDelegate(
@@ -577,11 +557,6 @@ class _MePageState extends State<MePage> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AdaptiveProgressiveBlur(
-                    maxSigma: 20,
-                    falloff: 1.2,
-                    direction: lgw.ProgressiveBlurDirection.topToBottom,
-                  ),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

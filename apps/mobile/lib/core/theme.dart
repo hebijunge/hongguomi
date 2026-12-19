@@ -4,7 +4,7 @@ import 'adaptive/adaptive_scope.dart';
 import 'adaptive/perf_tier.dart';
 import 'adaptive/window_size.dart';
 
-/// iOS 26 Liquid Glass 液态玻璃浅/深双主题色板
+/// 红果迷浅/深双主题色板（移动端已移除液态玻璃材质）
 class LvguoColors {
   final Color bg;
   final Color grouped;
@@ -21,12 +21,6 @@ class LvguoColors {
   final Color accentSoft;
   final Color accentText;
   final Color danger;
-  final Color glass;
-  final Color glassDock;
-  final Color glassRim;
-  final Color glassHighlight;
-  final Color ambientOrb1;
-  final Color ambientOrb2;
   final bool isDark;
 
   const LvguoColors({
@@ -45,12 +39,6 @@ class LvguoColors {
     required this.accentSoft,
     required this.accentText,
     required this.danger,
-    required this.glass,
-    required this.glassDock,
-    required this.glassRim,
-    required this.glassHighlight,
-    required this.ambientOrb1,
-    required this.ambientOrb2,
     required this.isDark,
   });
 
@@ -70,12 +58,6 @@ class LvguoColors {
     accentSoft: Color(0x1F15A352),
     accentText: Color(0xFF108442),
     danger: Color(0xFFE5484D),
-    glass: Color(0xA6FFFFFF),
-    glassDock: Color(0xADFFFFFF),
-    glassRim: Color(0xF2FFFFFF),
-    glassHighlight: Color(0xD9FFFFFF),
-    ambientOrb1: Color(0x2B18B860),
-    ambientOrb2: Color(0x223B9EF5),
     isDark: false,
   );
 
@@ -95,12 +77,6 @@ class LvguoColors {
     accentSoft: Color(0x299BE868),
     accentText: Color(0xFFA6EF76),
     danger: Color(0xFFFF6961),
-    glass: Color(0x701B201E),
-    glassDock: Color(0x8A151918),
-    glassRim: Color(0x47FFFFFF),
-    glassHighlight: Color(0x33FFFFFF),
-    ambientOrb1: Color(0x2E22C55E),
-    ambientOrb2: Color(0x242563EB),
     isDark: true,
   );
 
@@ -128,16 +104,6 @@ class LvguoAdaptive {
   static PerfTier perfTierOf(BuildContext context) {
     final scope = AdaptiveScope.maybeOf(context);
     return scope?.perfTier ?? PerfTier.high;
-  }
-
-  /// low 档完全关闭模糊/shader；mid 允许减弱后的轻量模糊；high 完整效果。
-  static bool useBlur(BuildContext context) => perfTierOf(context) != PerfTier.low;
-
-  static double blurSigma(BuildContext context, double base) {
-    final tier = perfTierOf(context);
-    if (tier == PerfTier.low) return 0;
-    if (tier == PerfTier.mid) return base * 0.5;
-    return base;
   }
 
   static Duration motion(BuildContext context, int milliseconds) {

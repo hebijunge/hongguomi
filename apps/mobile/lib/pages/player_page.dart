@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +82,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   int _lastSleepSeq = 0;
   DateTime _watchStartedAt = DateTime.now();
   int _lastChimeBucket = -1;
+  DateTime? _stallSince;
+  bool _watchdogRetried = false;
+  final Set<int> _prepareFailed = {};
 
   // 播放器控制器由 App 级 PlayerSession 持有（跨页面/旋转/分屏生命周期）
   PlayerSession get _session => PlayerSession.instance;
@@ -442,8 +444,9 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       if (_pageCtrl.hasClients && _pageCtrl.page?.round() != start) {
         _pageCtrl.jumpToPage(start);
       } else if (start != widget.initialEpisodeIndex || switchSeason) {
-        _pageCtrl.dispose();
+        final oldCtrl = _pageCtrl;
         _pageCtrl = PageController(initialPage: start);
+        WidgetsBinding.instance.addPostFrameCallback((_) => oldCtrl.dispose());
       }
       if (eps.isNotEmpty) {
         await _activateEpisode(start);
@@ -491,6 +494,8 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   Future<void> _activateEpisode(int idx) async {
     if (idx < 0 || idx >= _episodes.length) return;
     _reportProgress();
+    _watchdogRetried = false;
+    _stallSince = null;
     _current = idx;
     _session.setCurrent(idx);
 
@@ -566,6 +571,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
   }
 
   Future<void> _doPrepareEpisode(int idx, {required bool autoPlay}) async {
+    if (_prepareFailed.remove(idx) && mounted) setState(() {});
     try {
       final ep = _episodes[idx];
       final vid = _epVid(ep);
@@ -582,19 +588,31 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         final q = AppState.instance.preferredQuality;
         String url = LvguoCore.instance.buildMediaUrl(vid, quality: q);
         if (url.isEmpty) {
-          final playRes = await LvguoCore.instance.play(vid, q: q);
+          final playRes = await LvguoCore.instance
+              .play(vid, q: q)
+              .timeout(const Duration(seconds: 10));
           url = (playRes['playUrl'] ?? '').toString();
         }
-        if (url.isEmpty) return;
+        if (url.isEmpty) {
+          _prepareFailed.add(idx);
+          if (mounted) setState(() {});
+          return;
+        }
         ctrl = VideoPlayerController.networkUrl(Uri.parse(url));
       }
 
-      await ctrl.initialize();
+      try {
+        await ctrl.initialize().timeout(const Duration(seconds: 12));
+      } catch (_) {
+        await ctrl.dispose();
+        rethrow;
+      }
       if (!mounted || (_current - idx).abs() > 2) {
         await ctrl.dispose();
         return;
       }
       _controllers[idx] = ctrl;
+      _prepareFailed.remove(idx);
       if ((autoPlay || _current == idx) && _current == idx) {
         ctrl.removeListener(_onActiveTick);
         ctrl.addListener(_onActiveTick);
@@ -610,7 +628,12 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
         _onActiveTick();
       }
       if (mounted) setState(() {});
-    } catch (_) {}
+    } catch (_) {
+      if (idx == _current) {
+        _prepareFailed.add(idx);
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   void _onActiveTick() {
@@ -620,6 +643,33 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final pos = val.position;
     final dur = val.duration;
     final playing = val.isPlaying;
+
+    // 看门狗：持续缓冲 ≥10s 自动重试一次，再次卡死提示手动重试
+    if (playing && val.isBuffering) {
+      _stallSince ??= DateTime.now();
+      if (DateTime.now().difference(_stallSince!).inSeconds >= 10) {
+        _stallSince = null;
+        if (!_watchdogRetried) {
+          _watchdogRetried = true;
+          showLvguoToast(context, '播放卡顿，正在自动重试…', duration: const Duration(seconds: 2));
+          _activateEpisode(_current);
+        } else {
+          showLvguoToast(context, '播放持续卡顿，请检查网络后点击重试', duration: const Duration(seconds: 3));
+        }
+      }
+    } else {
+      _stallSince = null;
+    }
+
+    // 剩余不足 45 秒时预取下一集控制器，保证无缝切集
+    if (playing &&
+        dur.inMilliseconds > 0 &&
+        (dur.inMilliseconds - pos.inMilliseconds) < 45000 &&
+        _current + 1 < _episodes.length &&
+        !_controllers.containsKey(_current + 1) &&
+        !_preparingFutures.containsKey(_current + 1)) {
+      _prepareEpisode(_current + 1, autoPlay: false);
+    }
 
     // 播放结束：先检查「播完本集暂停」睡眠定时，再按「自动连播」设置自动连播下一集/下一季
     if (!_autoAdvancing &&
@@ -828,21 +878,18 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
             color: Colors.transparent,
             child: ClipRRect(
               borderRadius: const BorderRadius.horizontal(left: Radius.circular(18)),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                child: Container(
-                  width: drawerW,
-                  height: sz.height,
-                  decoration: BoxDecoration(
-                    color: const Color(0xD80F141A),
-                    border: Border(
-                      left: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8),
-                    ),
+              child: Container(
+                width: drawerW,
+                height: sz.height,
+                decoration: BoxDecoration(
+                  color: const Color(0xF20F141A),
+                  border: Border(
+                    left: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8),
                   ),
-                  child: SafeArea(
-                    left: false,
-                    child: builder(ctx),
-                  ),
+                ),
+                child: SafeArea(
+                  left: false,
+                  child: builder(ctx),
                 ),
               ),
             ),
@@ -1656,10 +1703,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
           )
         else
           const ColoredBox(color: Color(0xFF0E1318)),
-        BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-          child: Container(color: Colors.black.withValues(alpha: 0.56)),
-        ),
+        Container(color: Colors.black.withValues(alpha: 0.62)),
         Positioned(
           top: topPad + 10,
           left: 14,
@@ -1756,20 +1800,41 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
     final ctrl = _controllers[idx];
     final cover = pickCover(_detail);
     if (ctrl == null || !ctrl.value.isInitialized) {
+      final failed = _prepareFailed.contains(idx);
       return Stack(
         fit: StackFit.expand,
         children: [
           if (cover.isNotEmpty)
-            ClipRect(
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
-              ),
-            )
+            CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover)
           else
             const ColoredBox(color: Colors.black),
           Container(color: Colors.black.withValues(alpha: 0.45)),
-          const Center(child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2)),
+          Center(
+            child: failed
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(CupertinoIcons.exclamationmark_triangle, color: Colors.white70, size: 30),
+                      const SizedBox(height: 8),
+                      const Text('加载超时或失败', style: TextStyle(color: Colors.white, fontSize: 13)),
+                      const SizedBox(height: 10),
+                      GestureDetector(
+                        onTap: () {
+                          _prepareEpisode(idx, autoPlay: true);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: const Text('点击重试', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  )
+                : const CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2),
+          ),
         ],
       );
     }
@@ -1800,12 +1865,7 @@ class _PlayerPageState extends State<PlayerPage> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         if (!_isFullscreen && !_inPip && cover.isNotEmpty) ...[
-          ClipRect(
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-              child: CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
-            ),
-          ),
+          CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover),
           ColoredBox(color: Colors.black.withValues(alpha: 0.42)),
         ],
         Center(
