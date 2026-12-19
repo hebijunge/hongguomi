@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/icon.png" width="128" height="128" alt="红果迷">
+<img src="docs/assets/icon-hongguomi.png" width="128" height="128" alt="红果迷">
 
 # 红果迷
 
