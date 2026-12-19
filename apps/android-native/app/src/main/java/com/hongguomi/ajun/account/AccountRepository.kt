@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -282,6 +283,23 @@ class AccountRepository internal constructor(
         val g = generation
         mutableState.value = AccountState(sessionStatus = AccountSessionStatus.RESTORING, busy = true)
         refreshJob = scope.launch(io) {
+            // Core 是统一账号槽位；若 Core 已有登录态，先同步到原生 UI 状态。
+            val coreMe = runInterruptible(io) { LvguoCoreHost.currentAccount() }
+            if (coreMe?.optBoolean("loggedIn", false) == true) {
+                val profile = coreMe.optJSONObject("profile")
+                val uid = profile?.optString("id", "").orEmpty().ifBlank { profile?.optString("uid", "").orEmpty() }
+                val name = profile?.optString("name", "").orEmpty().ifBlank { profile?.optString("nickname", "").orEmpty() }
+                val avatar = profile?.optString("avatar", "").orEmpty().ifBlank { profile?.optString("avatarUrl", "").orEmpty() }
+                if (uid.isNotBlank() && current(g)) {
+                    synchronized(lock) {
+                        disk = disk.copy(profile = CloudProfile(uid, name, avatar))
+                        mutableState.value = AccountState(sessionStatus = AccountSessionStatus.LOGGED_IN,
+                            profile = disk.profile, busy = false)
+                    }
+                    refreshLists(g, disk.credentials ?: AccountCredentials(""))
+                    return@launch
+                }
+            }
             // Some TVs briefly cannot open the keystore during cold start.
             val loaded = try {
                 loadWithRetry()
@@ -411,16 +429,18 @@ class AccountRepository internal constructor(
         }
     }
 
-    /** 一键跳转授权：二维码与回调都走原 WebLogin，open 链接按 Core 同款格式拼接。 */
     /** 从红果授权页返回时立即补检一次，避免只依赖定时轮询。 */
     fun pollCoreQrNow() {
-        val active = synchronized(lock) { activeLogin } ?: return
-        if (mutableState.value.coreQrToken.isBlank()) return
+        val (g, login) = synchronized(lock) {
+            if (mutableState.value.coreQrToken.isBlank() || activeLogin == null) null
+            else generation to activeLogin!!
+        } ?: return
+        loginJob?.cancel()
         loginJob = scope.launch(io) {
             try {
-                if (runInterruptible(io) { active.poll() }) {
-                    val credentials = runInterruptible(io) { active.credentials() }
-                    finishLogin(ownerGeneration.toLong(), credentials)
+                if (runInterruptible(io) { login.poll() }) {
+                    val credentials = runInterruptible(io) { login.credentials() }
+                    if (current(g)) finishLogin(g, credentials)
                 }
             } catch (_: Exception) {}
         }
@@ -686,12 +706,32 @@ class AccountRepository internal constructor(
             try {
                 when (section) {
                     AccountSection.HISTORY -> {
-                        val progress = runInterruptible(io) { gateway.history(credentials) }
-                        // Watch records add works the progress list leaves out; a failure there keeps the progress list.
-                        val records = try { runInterruptible(io) { gateway.readHistory(credentials) } }
-                            catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { emptyList() }
-                        val rows = (progress + records).map(::historyEntry)
+                        val coreRows = if (LvguoCoreHost.isReady) runCatching {
+                            val data = runInterruptible(io) { LvguoCoreHost.call("history.list", "limit" to 200) }
+                            val items = data.optJSONArray("items") ?: return@runCatching emptyList()
+                            (0 until items.length()).mapNotNull { i ->
+                                val row = items.optJSONObject(i) ?: return@mapNotNull null
+                                val id = row.optString("series_id", "").ifBlank { row.optString("seriesId", "") }
+                                if (id.isBlank()) return@mapNotNull null
+                                val ep = row.optInt("episode_index", row.optInt("episodeIndex", 0))
+                                LibraryEntry(
+                                    card = DramaCard(id, row.optString("title", ""), row.optString("cover", ""),
+                                        row.optInt("episode_count", row.optInt("episodeCount", 0)), ""),
+                                    episodeId = row.optString("vid", ""),
+                                    episodeIndex = ep + 1,
+                                    positionMs = row.optLong("position_ms", row.optLong("positionMs", 0)),
+                                    updatedAt = row.optLong("time", 0),
+                                    completed = row.optBoolean("completed", false),
+                                )
+                            }
+                        }.getOrElse { emptyList() } else emptyList()
+                        val rows = if (coreRows.isNotEmpty()) coreRows else {
+                            val progress = runInterruptible(io) { gateway.history(credentials) }
+                            val records = try { runInterruptible(io) { gateway.readHistory(credentials) } }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { emptyList() }
+                            (progress + records).map(::historyEntry)
+                        }
                         cacheChange(g) { cache ->
                             // Preserve a newer local observation and any queued update while reads are in flight.
                             // A detail batch can miss series; known names and posters survive, placeholders do not.
@@ -701,7 +741,21 @@ class AccountRepository internal constructor(
                     }
                     AccountSection.FAVORITES -> {
                         val readRevision = synchronized(lock) { favoriteRevision }
-                        val rows = runInterruptible(io) { gateway.favorites(credentials) }.map(::favoriteEntry)
+                        val coreRows = if (LvguoCoreHost.isReady) runCatching {
+                            val data = runInterruptible(io) { LvguoCoreHost.call("favorites.list") }
+                            val items = data.optJSONArray("items") ?: return@runCatching emptyList()
+                            (0 until items.length()).mapNotNull { i ->
+                                val row = items.optJSONObject(i) ?: return@mapNotNull null
+                                val id = row.optString("series_id", "").ifBlank { row.optString("seriesId", "") }
+                                if (id.isBlank()) return@mapNotNull null
+                                LibraryEntry(
+                                    card = DramaCard(id, row.optString("title", ""), row.optString("cover", ""),
+                                        row.optInt("episode_count", row.optInt("episodeCount", 0)), ""),
+                                    updatedAt = row.optLong("time", 0),
+                                )
+                            }
+                        }.getOrElse { emptyList() } else emptyList()
+                        val rows = if (coreRows.isNotEmpty()) coreRows else runInterruptible(io) { gateway.favorites(credentials) }.map(::favoriteEntry)
                         synchronized(lock) {
                             // A list read started before/during a confirmed write must not restore the old shelf.
                             if (generation == g && favoriteRevision == readRevision && mutableState.value.favoriteBusyIds.isEmpty()) {
@@ -717,12 +771,32 @@ class AccountRepository internal constructor(
                     }
                     AccountSection.RESERVATIONS -> {
                         val readRevision = synchronized(lock) { reservationRevision }
-                        val upcoming = runInterruptible(io) { gateway.reservations(credentials, false) }
-                        val online = runInterruptible(io) { gateway.reservations(credentials, true) }
-                        synchronized(lock) {
-                            // A refresh begun before a reservation change must not restore the old list.
-                            if (generation == g && reservationRevision == readRevision && mutableState.value.reservationBusyIds.isEmpty()) {
-                                if (saveReservations(g, upcoming, online)) state { it.copy(reservationsError = null) }
+                        val coreRows = if (LvguoCoreHost.isReady) runCatching {
+                            val data = runInterruptible(io) { LvguoCoreHost.call("reservations.list", "online" to false) }
+                            val items = data.optJSONArray("items") ?: return@runCatching emptyList()
+                            (0 until items.length()).mapNotNull { i ->
+                                val row = items.optJSONObject(i) ?: return@mapNotNull null
+                                val id = row.optString("series_id", "").ifBlank { row.optString("seriesId", "") }
+                                if (id.isBlank()) return@mapNotNull null
+                                LibraryEntry(
+                                    card = DramaCard(id, row.optString("title", ""), row.optString("cover", ""),
+                                        row.optInt("episode_count", row.optInt("episodeCount", 0)), ""),
+                                    updatedAt = row.optLong("publish_at", row.optLong("publishAt", row.optLong("time", 0))),
+                                    completed = row.optBoolean("online", false),
+                                )
+                            }
+                        }.getOrElse { emptyList() } else emptyList()
+                        if (coreRows.isNotEmpty()) {
+                            cacheChange(g) { it.copy(reservations = coreRows, reservationReleaseTexts = emptyMap()) }
+                            if (current(g)) state { it.copy(reservationsError = null) }
+                        } else {
+                            val upcoming = runInterruptible(io) { gateway.reservations(credentials, false) }
+                            val online = runInterruptible(io) { gateway.reservations(credentials, true) }
+                            synchronized(lock) {
+                                // A refresh begun before a reservation change must not restore the old list.
+                                if (generation == g && reservationRevision == readRevision && mutableState.value.reservationBusyIds.isEmpty()) {
+                                    if (saveReservations(g, upcoming, online)) state { it.copy(reservationsError = null) }
+                                }
                             }
                         }
                     }
@@ -840,16 +914,40 @@ class AccountRepository internal constructor(
                 // Persist uncertainty before dispatch. Process death/cancel must not replay this write.
                 if (!cacheChange(g) { it.copy(favoriteAttempts = it.favoriteAttempts + (card.id to FavoriteAttempt(add, now()))) }) return@launch
                 submitted = true
-                runInterruptible(io) { gateway.setFavorite(credentials, card.id, add) }
+                val coreWrite = if (LvguoCoreHost.isReady) runCatching {
+                    runInterruptible(io) {
+                        LvguoCoreHost.call("favorite.set", "seriesId" to card.id, "add" to add,
+                            "title" to card.title, "cover" to card.cover)
+                    }
+                    true
+                }.getOrDefault(false) else false
+                if (!coreWrite) runInterruptible(io) { gateway.setFavorite(credentials, card.id, add) }
                 acknowledged = true
                 if (!current(g)) return@launch
-                var after = runInterruptible(io) { gateway.favoriteShelf(credentials) }.map(::favoriteEntry)
+                suspend fun readFavorites(): List<LibraryEntry> = withContext(io) {
+                    if (LvguoCoreHost.isReady) {
+                        val data = LvguoCoreHost.call("favorites.list")
+                        val items = data.optJSONArray("items") ?: return@withContext emptyList()
+                        (0 until items.length()).mapNotNull { i ->
+                            val row = items.optJSONObject(i) ?: return@mapNotNull null
+                            val id = row.optString("series_id", "").ifBlank { row.optString("seriesId", "") }
+                            if (id.isBlank()) null else LibraryEntry(
+                                card = DramaCard(id, row.optString("title", ""), row.optString("cover", ""),
+                                    row.optInt("episode_count", row.optInt("episodeCount", 0)), ""),
+                                updatedAt = row.optLong("time", 0),
+                            )
+                        }
+                    } else {
+                        gateway.favoriteShelf(credentials).map(::favoriteEntry)
+                    }
+                }
+                var after = readFavorites()
                 if (!current(g)) return@launch
                 // Brief read-only recheck absorbs upstream shelf propagation lag without replaying the write.
                 if (after.any { it.card.id == card.id } != add) {
                     delay(600L)
                     if (!current(g)) return@launch
-                    after = runInterruptible(io) { gateway.favoriteShelf(credentials) }.map(::favoriteEntry)
+                    after = readFavorites()
                     if (!current(g)) return@launch
                 }
                 if (after.any { it.card.id == card.id } == add) {
@@ -1193,7 +1291,10 @@ class AccountRepository internal constructor(
         }
     }
 
-    fun logout() = synchronized(lock) {
+    fun logout() {
+        // Core 统一账号槽位：同步退出当前账号；失败不影响本机账号清理。
+        if (LvguoCoreHost.isReady) runCatching { LvguoCoreHost.call("logout") }
+        synchronized(lock) {
         generation++
         ownerGeneration++
         resetRequestsLocked()
@@ -1209,6 +1310,7 @@ class AccountRepository internal constructor(
                 SessionClear.ERASED -> "已退出账号，已清除加密登录文件及账号缓存。本机游客记录保留"
                 SessionClear.FAILED -> "已停止账号会话，但本机清除保存失败：原登录文件仍可能存在。请检查存储权限或空间后再次清除，重新启动可能恢复旧登录态"
             })
+        }
     }
 
     private fun invalidate(g: Long) = synchronized(lock) {

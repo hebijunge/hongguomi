@@ -29,7 +29,12 @@ object LvguoCoreHost {
 
     fun call(action: String, params: JSONObject = JSONObject()): JSONObject {
         if (!ready) throw IOException("Core 尚未初始化")
-        return CoreBridge.call(action, params)
+        val data = try {
+            CoreBridge.call(action, params)
+        } catch (error: Exception) {
+            throw error
+        }
+        return data
     }
 
     fun call(action: String, vararg pairs: Pair<String, Any?>): JSONObject {
@@ -71,6 +76,8 @@ object LvguoCoreHost {
             .ifBlank { data.optString("url", "") }
             .ifBlank { data.optString("mediaUrl", "") }
     }
+
+    fun currentAccount(): JSONObject? = if (!ready) null else runCatching { call("me") }.getOrNull()
 
     fun stringArray(value: Any?): List<String> = when (value) {
         is JSONArray -> (0 until value.length()).mapNotNull { value.optString(it, "").takeIf { s -> s.isNotBlank() } }
