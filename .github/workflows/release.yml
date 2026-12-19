@@ -707,6 +707,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      pages: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -829,3 +830,12 @@ jobs:
           body_path: release-notes.md
           files: release-assets/*
           overwrite_files: true
+      - name: 同步官网 Release 数据
+        if: needs.test.outputs.kind == 'ui'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.test.outputs.tag }}
+          CORE_VER: ${{ needs.test.outputs.core_version }}
+          UPDATE_REMOTE: '1'
+        run: python3 scripts/update_site_release.py

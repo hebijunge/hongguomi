@@ -8,13 +8,14 @@
 
 当前版本：**红果迷 4.0.0** · 核心 **`lvguo-core` 1.6.0（ABI v1）**
 
-[![Website](https://img.shields.io/badge/website-在线主页-e5483b?style=flat-square)](https://hebijunge.github.io/hongguomi/)
+**[https://hebijunge.github.io/hongguomi/](https://hebijunge.github.io/hongguomi/)**
+
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)
 ![Core](https://img.shields.io/badge/core-1.6.0%20(ABI%20v1)-16a34a?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-6.0%2B-3ddc84?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2F11-0a84ff?style=flat-square)
 
-[在线主页](https://hebijunge.github.io/hongguomi/) · [项目简介](docs/project-intro.md) · [多端方案](docs/multi-platform-plan.md) · [Core 能力地图](docs/core-capability-map.md) · [开工文档](docs/implementation-guide.md) · [可视化稿](docs/multi-platform-mockup.html) · [第三方调研](docs/hongguo-third-party-survey.md)
+[项目简介](docs/project-intro.md) · [多端方案](docs/multi-platform-plan.md) · [Core 能力地图](docs/core-capability-map.md) · [开工文档](docs/implementation-guide.md) · [可视化稿](docs/multi-platform-mockup.html) · [第三方调研](docs/hongguo-third-party-survey.md)
 
 </div>
 
