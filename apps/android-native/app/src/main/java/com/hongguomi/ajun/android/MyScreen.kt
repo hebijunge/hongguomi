@@ -32,10 +32,13 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -81,6 +84,8 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.hongguomi.ajun.account.AccountSection
 import com.hongguomi.ajun.account.AccountState
+import com.hongguomi.ajun.core.LvguoCoreHost
+import com.hongguomi.ajun.core.LvguoCoreStatus
 import com.hongguomi.ajun.tv.DisplayMode
 import com.hongguomi.ajun.tv.TvMode
 import com.hongguomi.ajun.tv.findActivity
@@ -674,9 +679,12 @@ internal fun SystemSettingsScreen(
     onAccount: () -> Unit,
     onStorage: () -> Unit,
     onDownloads: () -> Unit,
+    onCoreUpdate: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val coreStatus by LvguoCoreStatus.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { LvguoCoreStatus.refresh() }
     var cacheBytes by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(Unit) { cacheBytes = CacheStorage.measure(context).totalBytes }
 
@@ -764,6 +772,20 @@ internal fun SystemSettingsScreen(
                     iconTint = AccentInk,
                     tag = "settings_downloads",
                     onClick = onDownloads,
+                )
+                HorizontalDivider(
+                    color = Line.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                )
+                SettingsHubRow(
+                    title = "核心更新",
+                    subtitle = "Rust Core 单文件热更、渠道与回滚",
+                    pill = coreStatus.version.ifBlank { "未就绪" },
+                    icon = AppIcons.SystemUpdate,
+                    iconBg = StatusBlueSoft,
+                    iconTint = StatusBlue,
+                    tag = "settings_core_update",
+                    onClick = onCoreUpdate,
                 )
             }
         }
@@ -1792,6 +1814,9 @@ internal fun AboutSoftwareScreen(
     val cardShape = RoundedCornerShape(22.dp)
     val navClearance = LocalNavClearance.current
     val update = updateState.update
+    val coreStatus by LvguoCoreStatus.state.collectAsStateWithLifecycle()
+    var coreCheckResult by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { LvguoCoreStatus.refresh() }
 
     Column(
         modifier = Modifier
@@ -1967,6 +1992,53 @@ internal fun AboutSoftwareScreen(
                         Text(updateState.source.label, color = AccentInk, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Icon(AppIcons.ChevronRight, null, Modifier.size(16.dp), tint = Muted)
                     }
+                }
+            }
+        }
+        Surface(
+            shape = cardShape,
+            color = CardSurface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Line, cardShape),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Rust Core 更新", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = "版本 ${coreStatus.version.ifBlank { "未知" }} · ABI ${coreStatus.abiVersion} · ${coreStatus.target.ifBlank { "未知架构" }}",
+                    color = Muted,
+                    fontSize = 12.sp,
+                )
+                Text("渠道 ${coreStatus.channel.ifBlank { "default" }}", color = Muted, fontSize = 12.sp)
+                if (coreStatus.error.isNotBlank()) {
+                    Text(coreStatus.error, color = StatusWarn, fontSize = 12.sp)
+                }
+                if (coreCheckResult.isNotBlank()) {
+                    Text(coreCheckResult, color = StatusOk, fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            coreCheckResult = if (!LvguoCoreHost.isReady) "Core 尚未初始化"
+                            else runCatching {
+                                LvguoCoreHost.call("core.update.check", "autoDownload" to true)
+                                LvguoCoreStatus.refresh()
+                                "已检查并按渠道拉取核心热更包"
+                            }.getOrElse { "检查失败：${it.message ?: "未知错误"}" }
+                        },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = OnOrange),
+                    ) { Text("检查核心更新", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                    OutlinedButton(
+                        onClick = {
+                            coreCheckResult = runCatching {
+                                LvguoCoreHost.call("core.update.rollback")
+                                LvguoCoreStatus.refresh()
+                                "已回滚到内置基线，下次启动生效"
+                            }.getOrElse { "回滚失败：${it.message ?: "未知错误"}" }
+                        },
+                        shape = CircleShape,
+                    ) { Text("回滚核心", fontSize = 12.sp) }
                 }
             }
         }

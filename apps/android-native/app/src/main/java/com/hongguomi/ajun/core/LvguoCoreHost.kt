@@ -74,6 +74,12 @@ object LvguoCoreHost {
         } catch (e: Exception) { Result.failure(e) }
     }
 
+    /** 通过 Core 统一更新服务检查宿主更新；失败时由调用方回退旧更新源。 */
+    fun checkAppUpdate(): JSONObject {
+        if (!ready) throw IOException("Core 尚未初始化")
+        return call("app.update.check")
+    }
+
     fun mediaUrl(vid: String, quality: String = ""): String {
         if (vid.isBlank()) return ""
         val data = call("play", "vid" to vid, "q" to quality)

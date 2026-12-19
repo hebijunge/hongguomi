@@ -12,6 +12,8 @@
 | `play` | `DramaRepository.prepare` | 返回 Core 本地 CENC 解密流，交给 Media3 |
 | `login.qr.start` | `AccountRepository.startCoreQrLogin` | 扫码登录二维码与一键跳转授权链接 `open` |
 | `login.qr.poll` | `AccountRepository.startCoreQrLogin` | 轮询扫码登录状态；确认后 `refresh()` 账号资料 |
+| `app.update.check` | `UpdateViewModel.check` | 应用更新检查优先走 Core，失败时回退旧源 |
+| `core.update.status` / `core.update.check` / `core.update.rollback` | 设置页「核心更新」 | 显示 Core 版本/渠道/ABI 状态，支持检查热更与回滚 |
 
 ## 尚未使用（按优先级）
 

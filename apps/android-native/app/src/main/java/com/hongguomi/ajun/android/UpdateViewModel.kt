@@ -1,5 +1,6 @@
 package com.hongguomi.ajun
 
+import com.hongguomi.ajun.core.LvguoCoreHost
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -213,9 +214,29 @@ class UpdateViewModel internal constructor(
                     updateCheckResult { checkBetaManifest(source) { betaSource = it } }
                 } else null
                 val stableResult = updateCheckResult {
-                    checkManifest(source) { active ->
-                        if (version == checkVersion) mutableState.update { it.copy(activeSource = active,
-                            status = "正在通过${active.label}检查更新…") }
+                    if (LvguoCoreHost.isReady) {
+                        val data = LvguoCoreHost.checkAppUpdate()
+                        if (data.optBoolean("hasUpdate", false)) {
+                            val code = data.optLong("versionCode", 0)
+                            val name = data.optString("latestVersion", data.optString("versionName", ""))
+                            val url = data.optString("downloadUrl", "")
+                            AppUpdate(
+                                versionCode = code,
+                                versionName = name,
+                                apkUrl = url,
+                                sha256 = data.optString("sha256", ""),
+                                sizeBytes = data.optLong("assetSize", 0),
+                                minSdk = data.optInt("minSdk", 0),
+                                notes = data.optString("notes", ""),
+                            )
+                        } else {
+                            AppUpdate(installedVersionCode, BuildConfig.VERSION_NAME, "", "", 0, 0, "")
+                        }
+                    } else {
+                        checkManifest(source) { active ->
+                            if (version == checkVersion) mutableState.update { it.copy(activeSource = active,
+                                status = "正在通过${active.label}检查更新…") }
+                        }
                     }
                 }
                 val betaResult = betaRequest?.await()
