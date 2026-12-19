@@ -586,9 +586,11 @@ jobs:
           export AR_armv7_linux_androideabi="$NDK/llvm-ar"
           cargo build -p lvguo-core --release --target aarch64-linux-android
           cargo build -p lvguo-core --release --target armv7-linux-androideabi
-          mkdir -p apps/mobile/android/app/src/main/jniLibs/arm64-v8a apps/mobile/android/app/src/main/jniLibs/armeabi-v7a
-          cp target/aarch64-linux-android/release/liblvguo_core.so apps/mobile/android/app/src/main/jniLibs/arm64-v8a/liblvguo_core.so
-          cp target/armv7-linux-androideabi/release/liblvguo_core.so apps/mobile/android/app/src/main/jniLibs/armeabi-v7a/liblvguo_core.so
+          for app in apps/mobile apps/android-native; do
+            mkdir -p "$app/android/app/src/main/jniLibs/arm64-v8a" "$app/android/app/src/main/jniLibs/armeabi-v7a"
+            cp target/aarch64-linux-android/release/liblvguo_core.so "$app/android/app/src/main/jniLibs/arm64-v8a/liblvguo_core.so"
+            cp target/armv7-linux-androideabi/release/liblvguo_core.so "$app/android/app/src/main/jniLibs/armeabi-v7a/liblvguo_core.so"
+          done
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.9'
@@ -611,6 +613,20 @@ jobs:
             flutter build apk --release --target-platform "$TP"
             cp build/app/outputs/flutter-apk/app-release.apk "../../out/flutter/Hongguomi-${VER}-${abi}.apk"
           done
+      - name: 构建 Kotlin/Compose 原生 Android 包
+        working-directory: apps/android-native
+        env:
+          VER: ${{ needs.test.outputs.version }}
+          CODE: ${{ needs.test.outputs.version_code }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease -PappVersionCode="$CODE" -PappVersionName="$VER" --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "../../out/flutter/HongguomiNative-${VER}-arm64-v8a.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-android-arm64
+          path: out/flutter/HongguomiNative-${{ needs.test.outputs.version }}-arm64-v8a.apk
+          archive: false
       - uses: actions/upload-artifact@v7
         with:
           name: flutter-android-arm64
@@ -695,10 +711,11 @@ jobs:
         run: |
           mkdir -p release-assets
           if [[ "$KIND" == "ui" ]]; then
-            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.apk" -o -name "Hongguomi-[0-9]*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
+            find artifacts -maxdepth 2 -type f \( -name "HongguomiTV-*.apk" -o -name "Hongguomi-[0-9]*.apk" -o -name "HongguomiNative-*.apk" -o -name "HongguomiPC-*.zip" -o -name "HongguomiPC-*.tar.gz" -o -name "hongguomi-web-*.zip" -o -name "hongguomi-web-*.tar.gz" \) -exec cp -f {} release-assets/ \;
             test -f "release-assets/HongguomiTV-${VER}.apk"
             test -f "release-assets/Hongguomi-${VER}-arm64-v8a.apk"
             test -f "release-assets/Hongguomi-${VER}-armeabi-v7a.apk"
+            test -f "release-assets/HongguomiNative-${VER}-arm64-v8a.apk"
             test -f "release-assets/HongguomiPC-${VER}-win.zip"
             test -f "release-assets/HongguomiPC-${VER}-macOS.zip"
             test -f "release-assets/hongguomi-web-${VER}-macos.tar.gz"
@@ -721,7 +738,8 @@ jobs:
           ### 附件说明
 
           - **Android TV / 智慧屏（64 / 32 位全架构）**：\`HongguomiTV-${VER}.apk\`
-          - **Android 手机 / 平板 / 车机**：\`Hongguomi-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（通用包，同包名，按 ABI 拆分）
+          - **Android 手机 / 平板 / 车机（Flutter）**：\`Hongguomi-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（通用包，同包名，按 ABI 拆分）
+          - **Android 原生版（Kotlin/Compose + Core）**：\`HongguomiNative-${VER}-arm64-v8a.apk\`（实验版，同包名）
           - **Windows（64 / 32 位通用）**：\`HongguomiPC-${VER}-win.zip\`（含安装向导） / \`hongguomi-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`HongguomiPC-${VER}-macOS.zip\` / \`hongguomi-web-${VER}-macos.tar.gz\`
           - **Linux（x86_64 / x86 / arm64 / armv7）**：\`HongguomiPC-${VER}-linux-*.tar.gz\` / \`hongguomi-web-${VER}-linux-*.tar.gz\`
