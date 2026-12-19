@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>红果迷 — 把好剧装进每一块屏幕</title>
+  <meta name="description" content="红果迷：基于统一核心 lvguo-core 的开源多端短剧客户端，覆盖手机、平板、车机、Android TV、华为智慧屏与 Windows PC。免登录 1080p 播放、离线下载、多端续播。">
+  <meta property="og:title" content="红果迷 — 把好剧装进每一块屏幕">
+  <meta property="og:description" content="一个核心、三个产品包、六种屏幕的开源短剧客户端。">
+  <meta property="og:image" content="assets/icon-hongguomi.png">
+  <meta name="theme-color" content="#fffaf7">
+  <link rel="icon" type="image/png" href="assets/icon-hongguomi.png">
+  <link rel="apple-touch-icon" href="assets/icon-hongguomi.png">
+  <link rel="stylesheet" href="site.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="红果迷 首页">
+        <img src="assets/icon-hongguomi.png" width="32" height="32" alt="">
+        <span>红果迷</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#platforms">多端体验</a>
+        <a href="#features">核心特性</a>
+        <a href="#architecture">架构</a>
+        <a href="#download">下载</a>
+        <a href="#docs">文档</a>
+      </nav>
+      <a class="btn btn-primary nav-dl" href="#download">下载</a>
+      <a class="btn btn-ghost nav-cta" href="https://github.com/hebijunge/hongguomi" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="glow g1"></div>
+      <div class="glow g2"></div>
+      <div class="wrap hero-inner">
+        <div class="hero-copy reveal">
+          <span class="eyebrow"><span class="dot"></span> 红果迷 4.0.0 · lvguo-core 1.6.0</span>
+          <h1>把好剧，<br>装进<span class="grad">每一块屏幕</span></h1>
+          <p class="lede">一个统一核心，三个产品包，六种屏幕。手机、平板、车机、Android TV、华为智慧屏与 Windows PC 共享同一份登录、收藏、历史与播放能力，免登录即可 1080p 流畅追剧。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#download">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              下载 4.0.0
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/hebijunge/hongguomi" target="_blank" rel="noopener">
+              查看源码
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+            </a>
+          </div>
+          <ul class="hero-stats">
+            <li><strong>3</strong><span>产品包</span></li>
+            <li><strong>6</strong><span>覆盖屏幕</span></li>
+            <li><strong>1080p</strong><span>免登录播放</span></li>
+            <li><strong>GPL-3.0</strong><span>开源协议</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-visual reveal" role="img" aria-label="红果迷在电视与手机上的界面示意">
+          <div class="visual-glow"></div>
+
+          <div class="screen tv">
+            <div class="screen-bar">
+              <span class="screen-dot"></span>
+              <span class="screen-name">红果迷 TV</span>
+              <span class="screen-spacer"></span>
+              <span class="screen-pill"></span>
+            </div>
+            <div class="tv-body">
+              <div class="tv-hero">
+                <span class="tv-tag">今日热播</span>
+                <h3>把好剧，装进每一块屏幕</h3>
+                <p>大屏焦点导航与指针遥控，竖版海报、续播置顶，坐下就能接着看。</p>
+                <div class="tv-btns">
+                  <span class="tv-play">▶ 继续播放</span>
+                  <span>＋ 收藏</span>
+                </div>
+              </div>
+              <div class="tv-row">
+                <div class="poster p1"><span>逆风翻盘</span></div>
+                <div class="poster p2"><span>星河入梦</span></div>
+                <div class="poster p3"><span>锦绣长安</span></div>
+                <div class="poster p4"><span>重生之约</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="screen phone">
+            <div class="phone-notch"></div>
+            <div class="phone-inner">
+              <div class="phone-top"><span>红果迷</span><i></i></div>
+              <div class="phone-banner"></div>
+              <div class="phone-grid">
+                <div class="poster p5"><span>都市夜行</span></div>
+                <div class="poster p6"><span>云端来信</span></div>
+                <div class="poster p2"><span>星河入梦</span></div>
+                <div class="poster p1"><span>逆风翻盘</span></div>
+              </div>
+              <div class="phone-tab"><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+
+          <span class="chip chip-a"><i></i>1080p 流式解密</span>
+          <span class="chip chip-b"><i></i>同剧重入 0ms 续播</span>
+          <span class="chip chip-c"><i></i>指针遥控</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="platforms">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">Multi-screen</span>
+          <h2>一块屏，一种恰到好处的体验</h2>
+          <p>不是把手机界面拉大，而是按窗口尺寸、输入方式与性能分级重新排布每一端。</p>
+        </div>
+        <div class="platforms">
+          <article class="platform-card reveal">
+            <div class="icon-tile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg>
+            </div>
+            <h3>手机 · 平板 · 车机</h3>
+            <div class="pkg">com.hongguomi.ajun</div>
+            <p>一个 Flutter 自适应应用，按 600 / 840dp 断点自动切换 1 / 2 / 3 栏。横竖屏、分屏与旋转不重建播放器，同剧重入 0ms 续播。车机模式提供大触控布局、夜间深色与 Wi-Fi-only 下载策略，安全提示不打断播放。</p>
+            <div class="tags">
+              <span class="tag">按 ABI 拆分</span>
+              <span class="tag">画中画</span>
+              <span class="tag">方向盘媒体键</span>
+              <span class="tag">存储配额</span>
+            </div>
+          </article>
+          <article class="platform-card reveal">
+            <div class="icon-tile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/><path d="M12 16.5v4"/></svg>
+            </div>
+            <h3>TV / 华为智慧屏</h3>
+            <div class="pkg">com.hongguomi.ajun.tv</div>
+            <p>原生 Java 壳 + Media3 硬解，兼容 Android TV 与华为智慧屏 4.3。方向键分区焦点与指针遥控三模输入（悬停、点击、滚轮）并存，5% 安全边距，内置接口自检与播放诊断。</p>
+            <div class="tags">
+              <span class="tag">指针遥控</span>
+              <span class="tag">焦点记忆</span>
+              <span class="tag">v1+v2 签名</span>
+              <span class="tag">手机扫码遥控</span>
+            </div>
+          </article>
+          <article class="platform-card reveal">
+            <div class="icon-tile">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M2.5 20.5h19"/></svg>
+            </div>
+            <h3>红果迷PC</h3>
+            <div class="pkg">Windows · macOS · Linux</div>
+            <p>极薄 Rust 宿主 + 共享 Web UI。系统 WebView 无边框窗口、窗口几何记忆、100%–200% 高 DPI 适配、960×600 窄窗可用；支持 mpv 硬解与 CAS / FSR / Anime4K 画质增强、批量离线下载。</p>
+            <div class="tags">
+              <span class="tag">高 DPI</span>
+              <span class="tag">画质增强</span>
+              <span class="tag">窗口记忆</span>
+              <span class="tag">Web 端</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">Core features</span>
+          <h2>把复杂留给核心，把简单留给屏幕</h2>
+          <p>请求签名、设备注册、CENC 解密、断点下载、账号同步与热更新全部收敛在 lvguo-core，各端只专注界面与交互。</p>
+        </div>
+        <div class="features">
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg></div>
+            <h3>流式解密播放</h3>
+            <p>本地网关按 Range 边拉边解 AES-128-CTR，不落盘；自动跳过 ByteVC2，优先 H.264 兼容档，1080p 即点即播。</p>
+          </article>
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+            <h3>离线下载与合并</h3>
+            <p>多线程分片断点续传、全局限速、仅 Wi-Fi 与存储配额；内置纯 Rust 无损 MP4 重封装（+faststart），整剧离线流畅观看。</p>
+          </article>
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></div>
+            <h3>游客优先</h3>
+            <p>免登录即可搜索、播放与下载。本地历史、收藏、预约以 AES-256-CTR + HMAC-SHA256 加密落盘，登录后与云端自动合并。</p>
+          </article>
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg></div>
+            <h3>分屏旋转不断播</h3>
+            <p>PlayerSession 持有播放器与预载队列，页面退出暂停保热 5 分钟、同剧重入 0ms 续播；PiP、音频焦点打断恢复全支持。</p>
+          </article>
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 12 5 20.5v-17Z"/><path d="M9 12h.01"/></svg></div>
+            <h3>大屏与指针遥控</h3>
+            <p>TV 与智慧屏共用同一 APK：方向键焦点状态机 + 指针悬停/点击/滚轮，指针静止自动隐藏，扫码即可用手机当遥控器。</p>
+          </article>
+          <article class="feature reveal">
+            <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></div>
+            <h3>热更新与自诊断</h3>
+            <p>Core 单文件热更，SHA-256 + 魔数 + ABI 校验与失败回滚；应用更新支持断点续传与校验，core.diagnostics / selfcheck 原生可用。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section arch" id="architecture">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">Architecture</span>
+          <h2>一个核心，三种宿主</h2>
+          <p>Rust 动态库导出 C-ABI、Android JNI 与本地 HTTP RPC，99 个 Action 统一协议，外层不接触任何签名与解密逻辑。</p>
+        </div>
+        <div class="arch-grid reveal">
+          <div class="arch-col">
+            <div class="arch-node"><i></i>TV / 智慧屏<small>Java · Media3</small></div>
+            <div class="arch-node"><i></i>手机 / 平板 / 车机<small>Flutter · FFI</small></div>
+            <div class="arch-node"><i></i>红果迷PC<small>Rust 宿主 · Web UI</small></div>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">→</div>
+          <div class="arch-core">
+            <strong>lvguo-core 1.6.0</strong>
+            <span>ABI v1 · 99 Actions · C-ABI / JNI / HTTP RPC</span>
+          </div>
+          <div class="arch-arrow" aria-hidden="true">→</div>
+          <div class="arch-col">
+            <div class="arch-node"><i></i>内容与播放<small>检索 · 流式解密</small></div>
+            <div class="arch-node"><i></i>离线与账号<small>下载 · 云同步</small></div>
+            <div class="arch-node"><i></i>更新与诊断<small>热更 · 自检</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="download" style="padding-top: 20px;">
+      <div class="wrap">
+        <div class="download-panel reveal">
+          <div class="dl-head">
+            <div>
+              <span class="kicker">Download</span>
+              <h2>下载红果迷 4.0.0</h2>
+              <p>内置 lvguo-core 1.6.0，全部产物均在 GitHub Releases 发布。手机与车机按 ABI 拆分，请选择匹配设备架构的安装包。</p>
+            </div>
+            <span class="dl-version"><i></i>2026-12-19 发布</span>
+          </div>
+          <div class="dl-grid">
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/></svg></div>
+                <div>
+                  <h3>手机 / 平板</h3>
+                  <div class="dl-sub">Android 6.0+ · com.hongguomi.ajun</div>
+                </div>
+              </div>
+              <p>自适应 1/2/3 栏、横竖屏与分屏不重建播放器，支持画中画与同剧 0ms 续播。</p>
+              <div class="dl-btns">
+                <div class="dl-abi">
+                  <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-arm64-v8a.apk">arm64-v8a <small>12.5MB</small></a>
+                  <a class="dl-btn" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-armeabi-v7a.apk">armeabi-v7a <small>11.5MB</small></a>
+                </div>
+              </div>
+            </article>
+
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5h16l-1.5-6A2 2 0 0 0 16.6 8H7.4a2 2 0 0 0-1.9 1.5l-1.5 6Z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/><path d="M6 15.5h12"/></svg></div>
+                <div>
+                  <h3>车机</h3>
+                  <div class="dl-sub">Android 车机 / AAOS · 同包名</div>
+                </div>
+              </div>
+              <p>大触控布局、夜间深色与非阻塞安全提示，支持 Wi-Fi-only、存储配额与方向盘媒体键。</p>
+              <div class="dl-btns">
+                <div class="dl-abi">
+                  <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-arm64-v8a.apk">arm64-v8a <small>12.5MB</small></a>
+                  <a class="dl-btn" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-armeabi-v7a.apk">armeabi-v7a <small>11.5MB</small></a>
+                </div>
+              </div>
+            </article>
+
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8"/><path d="M12 16.5v4"/></svg></div>
+                <div>
+                  <h3>TV / 华为智慧屏</h3>
+                  <div class="dl-sub">Android TV · 智慧屏 4.3 · com.hongguomi.ajun.tv</div>
+                </div>
+              </div>
+              <p>方向键焦点 + 指针遥控三模输入，内置接口自检与播放诊断；压缩包内含 APK 与安装说明。</p>
+              <div class="dl-btns">
+                <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiTV-4.0.0.zip">下载 TV 安装包 (.zip) <small>8.4MB</small></a>
+              </div>
+            </article>
+
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M2.5 20.5h19"/></svg></div>
+                <div>
+                  <h3>Windows PC</h3>
+                  <div class="dl-sub">Windows 10 / 11 · 红果迷PC</div>
+                </div>
+              </div>
+              <p>无边框窗口、几何记忆、高 DPI 适配与 mpv 硬解，支持 CAS / FSR / Anime4K 画质增强。</p>
+              <div class="dl-btns">
+                <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-win.zip">Windows 安装包 (.zip) <small>5.0MB</small></a>
+              </div>
+            </article>
+
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="9"/></svg></div>
+                <div>
+                  <h3>macOS / Linux PC</h3>
+                  <div class="dl-sub">Apple Silicon + Intel · x86_64</div>
+                </div>
+              </div>
+              <p>与 Windows 版共享同一套 Rust 宿主与 Web UI，包含 macOS 通用版与 Linux 各架构包。</p>
+              <div class="dl-btns">
+                <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-macOS.zip">macOS <small>6.8MB</small></a>
+                <a class="dl-btn" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-linux-amd64.tar.gz">Linux x86_64 <small>2.6MB</small></a>
+              </div>
+            </article>
+
+            <article class="dl-card">
+              <div class="dl-card-head">
+                <div class="icon-tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg></div>
+                <div>
+                  <h3>Web 端</h3>
+                  <div class="dl-sub">自部署静态 Web UI + 本地宿主</div>
+                </div>
+              </div>
+              <p>面向浏览器与自托管场景的 Web 端产物，支持 Windows / macOS / Linux 各架构。</p>
+              <div class="dl-btns">
+                <a class="dl-btn primary" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-windows-x64.zip">Windows x64 <small>2.7MB</small></a>
+                <a class="dl-btn" href="https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-linux-amd64.tar.gz">Linux x86_64 <small>3.2MB</small></a>
+              </div>
+            </article>
+          </div>
+          <div class="dl-foot">
+            <span>不确定选哪个架构？近几年的手机、电视盒子与车机多为 <strong>arm64-v8a</strong>，较老设备选 <strong>armeabi-v7a</strong>。</span>
+            <a href="https://github.com/hebijunge/hongguomi/releases/tag/v4.0.0" target="_blank" rel="noopener">查看全部 18 个附件 →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="section" id="docs">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="kicker">Documentation</span>
+          <h2>从使用到二次开发</h2>
+          <p>方案、能力地图、设计基线全部公开在仓库中，欢迎基于 Core 定制自己的客户端。</p>
+        </div>
+        <div class="docs-grid">
+          <a class="doc-card reveal" href="https://github.com/hebijunge/hongguomi/blob/main/README.md" target="_blank" rel="noopener">
+            <div class="doc-top">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z"/><path d="M4 19a2.5 2.5 0 0 1 2.5-2.5H20"/></svg>
+              <span>↗</span>
+            </div>
+            <h3>README</h3>
+            <p>项目总览、三端包名、构建命令与完整功能清单。</p>
+            <div class="go">阅读文档</div>
+          </a>
+          <a class="doc-card reveal" href="project-intro.md">
+            <div class="doc-top">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>
+              <span>→</span>
+            </div>
+            <h3>项目简介</h3>
+            <p>一句话定位、三个产品包、核心亮点与技术架构。</p>
+            <div class="go">阅读文档</div>
+          </a>
+          <a class="doc-card reveal" href="multi-platform-plan.md">
+            <div class="doc-top">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg>
+              <span>→</span>
+            </div>
+            <h3>多端方案</h3>
+            <p>六种屏幕的交互、布局、性能分级与里程碑规划。</p>
+            <div class="go">阅读文档</div>
+          </a>
+          <a class="doc-card reveal" href="core-capability-map.md">
+            <div class="doc-top">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v6"/><path d="M12 15v6"/><circle cx="12" cy="12" r="3"/><path d="M5 8h2"/><path d="M17 8h2"/><path d="M5 16h2"/><path d="M17 16h2"/><path d="M8 5h2"/><path d="M14 5h2"/><path d="M8 19h2"/><path d="M14 19h2"/></svg>
+              <span>→</span>
+            </div>
+            <h3>Core 能力地图</h3>
+            <p>99 个 Action、C-ABI / JNI / HTTP 入口与协议说明。</p>
+            <div class="go">阅读文档</div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="assets/icon-hongguomi.png" width="34" height="34" alt="">
+          <div>
+            <strong>红果迷 HongguoMi</strong>
+            <span>红果迷 4.0.0 · lvguo-core 1.6.0 · ABI v1</span>
+          </div>
+        </div>
+        <nav class="footer-links" aria-label="页脚导航">
+          <a href="https://github.com/hebijunge/hongguomi" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/hebijunge/hongguomi/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/hebijunge/hongguomi/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">第三方声明</a>
+          <a href="#top">回到顶部 ↑</a>
+        </nav>
+      </div>
+      <p class="footer-note">本项目以 GPL-3.0 开源，仅供个人学习、技术研究与非商业交流使用，与红果短剧及其关联公司无关。页面中的播放器界面为纯 CSS 示意，剧名与海报均为占位设计。</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var items = document.querySelectorAll('.reveal');
+      if (!('IntersectionObserver' in window)) {
+        items.forEach(function (el) { el.classList.add('in'); });
+        return;
+      }
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('in');
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+      items.forEach(function (el) { io.observe(el); });
+    })();
+  </script>
+</body>
+</html>
