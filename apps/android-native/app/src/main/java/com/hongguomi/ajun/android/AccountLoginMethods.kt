@@ -74,8 +74,8 @@ import com.hongguomi.ajun.account.PhoneStep
 import com.hongguomi.ajun.account.protocol.PhoneLogin
 
 private enum class LoginMethod(val label: String, val tag: String, val icon: ImageVector) {
-    PHONE("手机验证码", "account_method_sms", AppIcons.PhoneAndroid),
     QR("扫码登录", "account_method_qr", AppIcons.QrCode),
+    PHONE("手机验证码", "account_method_sms", AppIcons.PhoneAndroid),
 }
 
 private val MainlandMobile = Regex("1[3-9][0-9]{9}")
@@ -182,7 +182,8 @@ internal object MainlandPhoneTransformation : VisualTransformation {
 
 @Composable
 internal fun AccountLoginMethods(state: AccountState, model: AccountViewModel) {
-    var method by rememberSaveable { mutableStateOf(LoginMethod.PHONE) }
+    var phoneTabSelected by rememberSaveable { mutableStateOf(false) }
+    val method = if (phoneTabSelected) LoginMethod.PHONE else LoginMethod.QR
     val cardShape = RoundedCornerShape(24.dp)
     val trackShape = RoundedCornerShape(14.dp)
     val tabs = rememberTabIndicator()
@@ -218,7 +219,10 @@ internal fun AccountLoginMethods(state: AccountState, model: AccountViewModel) {
                             .heightIn(min = 42.dp)
                             .clip(RoundedCornerShape(11.dp))
                             .quietSelectable(selected) {
-                                if (!selected) { model.cancelLogin(); method = entry }
+                                if (!selected) {
+                                    model.cancelLogin()
+                                    phoneTabSelected = entry == LoginMethod.PHONE
+                                }
                             }
                             .testTag(entry.tag),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),

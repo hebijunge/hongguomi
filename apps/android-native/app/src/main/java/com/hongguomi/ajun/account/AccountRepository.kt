@@ -452,8 +452,8 @@ class AccountRepository internal constructor(
         val token = mutableState.value.coreQrToken
         if (token.isBlank() || !LvguoCoreHost.isReady) return
         val g = generation
-        loginJob?.cancel()
-        loginJob = scope.launch(io) {
+        // 不取消 loginJob：后台循环负责倒计时和状态；这里只做一次立即补检。
+        scope.launch(io) {
             try {
                 val poll = runInterruptible(io) { LvguoCoreHost.call("login.qr.poll", "token" to token) }
                 if (poll.optString("state", "") == "confirmed") {
