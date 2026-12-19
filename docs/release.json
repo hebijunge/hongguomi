@@ -5,7 +5,7 @@
   "coreVersion": "1.6.0",
   "name": "红果迷 4.0.1",
   "releaseDate": "2026-12-19",
-  "publishedAt": "2026-12-19T04:09:06Z",
+  "publishedAt": "2026-12-19T04:43:08Z",
   "htmlUrl": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/tag/v4.0.1",
   "directHtmlUrl": "https://github.com/hebijunge/hongguomi/releases/tag/v4.0.1",
   "proxyHost": "cfgh.ikgy.top",
@@ -39,29 +39,29 @@
     },
     {
       "key": "tv",
-      "name": "HongguomiTV-4.0.1.zip",
-      "size": 8832474,
-      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiTV-4.0.1.zip",
-      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiTV-4.0.1.zip"
+      "name": "HongguomiTV-4.0.1.apk",
+      "size": 8991290,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiTV-4.0.1.apk",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiTV-4.0.1.apk"
     },
     {
       "key": "pc-win",
       "name": "HongguomiPC-4.0.1-win.zip",
-      "size": 5211354,
+      "size": 5211528,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-win.zip",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-win.zip"
     },
     {
       "key": "pc-macos",
       "name": "HongguomiPC-4.0.1-macOS.zip",
-      "size": 7151023,
+      "size": 7150990,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-macOS.zip",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-macOS.zip"
     },
     {
       "key": "pc-linux-amd64",
       "name": "HongguomiPC-4.0.1-linux-amd64.tar.gz",
-      "size": 2695948,
+      "size": 2695467,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-linux-amd64.tar.gz",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/HongguomiPC-4.0.1-linux-amd64.tar.gz"
     },
@@ -75,7 +75,7 @@
     {
       "key": "web-linux-amd64",
       "name": "hongguomi-web-4.0.1-linux-amd64.tar.gz",
-      "size": 3250340,
+      "size": 3250344,
       "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/hongguomi-web-4.0.1-linux-amd64.tar.gz",
       "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.1/hongguomi-web-4.0.1-linux-amd64.tar.gz"
     }
