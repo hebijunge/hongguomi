@@ -105,7 +105,7 @@ data class PreparedVideo(
 /** UI uses the on-device Java core directly; no localhost service is involved. */
 class DramaRepository {
     /** Core 列表字段：id/title/cover/episodes/intro/firstVid（camelCase）。 */
-    private fun coreCards(data: JSONObject): List<DramaCard> {
+    internal fun coreCards(data: JSONObject): List<DramaCard> {
         val rows = data.optJSONArray("items")
             ?: data.optJSONArray("series")
             ?: data.optJSONObject("page")?.optJSONArray("items")
@@ -488,6 +488,8 @@ class DramaRepository {
 /** Never expose provider response bodies, signed URLs or device identifiers in UI. */
 fun readableFailure(error: Throwable, action: String): String {
     val chain = generateSequence(error) { it.cause }.take(8).toList()
+    val coreDiagnostic = chain.joinToString(" | ") { "${it.javaClass.simpleName}:${it.message ?: ""}" }
+    if (coreDiagnostic.contains("Core 推荐", ignoreCase = false)) return coreDiagnostic.take(160)
     val hint = chain.joinToString(" ") { it.message.orEmpty() }.lowercase()
     chain.firstNotNullOfOrNull { it as? NoNewRecommendationsException }?.let {
         return "推荐接口暂未返回新作品（最近已去重 ${it.remembered} 部），可稍后刷新，或切换其他分类继续发现。"
@@ -518,6 +520,8 @@ fun readableFailure(error: Throwable, action: String): String {
         hint.contains("解密") || hint.contains("cenc") || hint.contains("decrypt") ||
             hint.contains("封装") || hint.contains("媒体校验") || hint.contains("密钥格式") ||
             hint.contains("媒体索引") || hint.contains("媒体样本") -> "该集媒体格式暂不支持，可重试或选择其他集。"
+        hint.contains("core 推荐") -> chain.firstNotNullOfOrNull { it.message?.takeIf { m -> m.contains("Core 推荐") } }
+            ?: "${action}失败，请检查网络后重试。"
         else -> "${action}失败，请检查网络后重试。"
     }
 }

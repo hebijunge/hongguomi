@@ -1,5 +1,6 @@
 package com.hongguomi.ajun
 
+import com.hongguomi.ajun.core.LvguoCoreHost
 import com.hongguomi.ajun.account.protocol.RankBoard
 import com.hongguomi.ajun.account.protocol.RankEntry
 import com.hongguomi.ajun.account.protocol.RelatedWork
@@ -302,6 +303,10 @@ class HongguoViewModel internal constructor(application: Application, castTransp
     private var homeJob: Job? = null
     private var lastViewedHomeCardId: String? = null
     private var guessPager: GuessFeedPager? = null
+    private var coreRecommendOwner: String? = null
+    private var coreRecommendOffset = 0
+    private var coreRecommendCell = ""
+    private var coreRecommendSession = ""
     private val historyDirectory = application.filesDir.resolve("recommendations")
     private val recommendationHistory = RecommendationHistory(historyDirectory)
     private val channelPager = HomeChannelPager(historyDirectory, accounts::recommendations, repository::discover)
@@ -744,7 +749,11 @@ class HongguoViewModel internal constructor(application: Application, castTransp
             catch (error: Exception) {
                 previous.copy(items = firstCard?.let { listOf(it) } ?: previous.items,
                     loading = false, loadingMore = false, loaded = true,
-                    error = readableFailure(error, if (guess) "加载推荐" else "加载首页"))
+                    error = buildString {
+                        append(error.javaClass.simpleName).append(':').append(error.message ?: "")
+                        error.cause?.let { append(" <- ").append(it.javaClass.simpleName).append(':').append(it.message ?: "") }
+                        append(" [core=${LvguoCoreHost.isReady} owner=${owner ?: "guest"}]")
+                    })
             }
             if (version != homeVersion || !currentCoroutineContext().isActive) return@launch
             if ((guess || channel) && owner != accounts.ownerKey) refreshHome()
@@ -759,6 +768,26 @@ class HongguoViewModel internal constructor(application: Application, castTransp
 
     /** Signed in: the account's own feed; otherwise the anonymous one. A changed owner restarts the round. */
     private suspend fun guessPage(append: Boolean, owner: String?, retryEmpty: Boolean): DramaPage {
+        // 登录态下推荐流完全由 Rust Core 提供，不再使用 hongguo-android 原本的 Java 网关。
+        if (owner != null && LvguoCoreHost.isReady) {
+            coreRecommendOwner = owner
+            val offset = if (append) coreRecommendOffset else 0
+            return withContext(Dispatchers.IO) {
+                try {
+                    val data = LvguoCoreHost.call("foryou", "channel" to "16", "offset" to offset,
+                        "cell" to coreRecommendCell, "session" to coreRecommendSession)
+                    val cards = repository.coreCards(data)
+                    if (cards.isEmpty()) throw IllegalStateException("Core 推荐返回空列表")
+                    val fresh = cards.filterNot { card -> mutableState.value.home.items.any { it.id == card.id } }
+                    coreRecommendOffset = offset + cards.size
+                    coreRecommendCell = data.optString("cell", "")
+                    coreRecommendSession = data.optString("session", "")
+                    DramaPage(fresh, fresh.isNotEmpty(), coreRecommendOffset)
+                } catch (error: Exception) {
+                    throw IllegalStateException("Core 推荐失败：${error.message ?: "未知错误"}")
+                }
+            }
+        }
         val pager = guessPager?.takeIf { it.owner == owner && (append || (retryEmpty && it.canRetryEmptyPage)) }
             ?: run {
                 val previous = guessPager
