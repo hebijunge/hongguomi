@@ -63,3 +63,13 @@
 - 登录态下默认「推荐」页改走 Core `foryou`，不再使用 hongguo-android 原 Java 网关。
 - root 真机安装 debug 10028 后，首页出现完整推荐卡片（试播·第1集、标题、简介、热度），UI 无「加载推荐失败」。
 - 结论：登录态推荐链路已按 Core 打通。
+
+
+## Core 能力接入补测（debug 10029）
+
+| 能力 | 验证方式 | 结果 |
+| --- | --- | --- |
+| `suggest` | 搜索框输入 `love`，观察联想词 | 通过：返回 LOVE、扑通扑通LOVE、双向Secretlove 等 |
+| `foryou` | 已登录首页推荐 | 通过：首页显示剧集与「立即播放」 |
+| `login.qr.start` / `login.qr.poll` | 扫码登录 + 一键跳转官方 App | 通过（用户确认） |
+| `app.update.check` / `core.update.*` | 设置页入口与版本显示 | 入口可见，按钮未逐项点击 |

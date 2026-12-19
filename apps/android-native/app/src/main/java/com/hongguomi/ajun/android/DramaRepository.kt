@@ -276,7 +276,11 @@ class DramaRepository {
         ActorRankCatalog.page(board, cursor)
     }
 
-    suspend fun suggestions(query: String): List<String> = runInterruptible(Dispatchers.IO) { websiteClient.suggestions(query) }
+    suspend fun suggestions(query: String): List<String> = runInterruptible(Dispatchers.IO) {
+        val data = LvguoCoreHost.call("suggest", "q" to query, "mode" to "fused", "limit" to 10)
+        val items = data.optJSONArray("items") ?: return@runInterruptible emptyList()
+        (0 until items.length()).mapNotNull { items.optString(it, "").takeIf { word -> word.isNotBlank() } }
+    }
 
     suspend fun related(id: String): List<RelatedWork> = runInterruptible(Dispatchers.IO) { relatedClient.related(id) }
 
