@@ -364,7 +364,7 @@ class MainActivity : ComponentActivity() {
                                     onAccount = { model.selectTab(AppTab.ACCOUNT_SETTINGS) },
                                     onStorage = { model.selectTab(AppTab.STORAGE_SETTINGS) },
                                     onDownloads = model::openDownloadSettings,
-                                    onCoreUpdate = { model.selectTab(AppTab.ABOUT) },
+                                    onCoreUpdate = { model.selectTab(AppTab.CORE_UPDATE) },
                                     onBack = model::closeSettings)
                                 AppTab.THEME_STYLE -> ThemeStyleScreen(tabState, model, model::closeThemeStyle)
                                 AppTab.PLAYBACK_SETTINGS -> PlaybackSettingsScreen(tabState, model, model::closePlaybackSettings)
@@ -383,6 +383,7 @@ class MainActivity : ComponentActivity() {
                                     onBack = model::closeDownloadManager,
                                 )
                                 AppTab.DOWNLOAD_SETTINGS -> DownloadSettingsScreen(model.downloadManager, model::closeDownloadSettings)
+                                AppTab.CORE_UPDATE -> CoreUpdateScreen(model::closeCoreUpdate)
                                 AppTab.ABOUT -> AboutSoftwareScreen(updateState, updateModel, model::closeAbout)
                                 AppTab.WATCH_STATS -> WatchStatsScreen(model.watchStats, model::closeWatchStats)
                                 AppTab.RESERVATIONS -> MyReservationsScreen(accountModel, model)

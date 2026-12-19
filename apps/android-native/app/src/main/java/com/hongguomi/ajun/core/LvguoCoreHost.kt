@@ -40,30 +40,22 @@ object LvguoCoreHost {
         return call(action, obj)
     }
 
-    /** 一键跳转官方 App 打开授权页；只调起红果 App，不使用浏览器兜底。 */
+    /** 一键跳转官方 App 打开授权页；复刻 Flutter 端：scheme 优先，不依赖包名检测。 */
     fun openOfficialAuth(context: Context, openUrl: String): Result<Unit> {
         if (openUrl.isBlank()) return Result.failure(IOException("授权链接为空"))
-        val installed = try {
-            context.packageManager.getPackageInfo("com.phoenix.read", 0); true
-        } catch (_: Exception) { false }
-        if (!installed) {
-            return Result.failure(IOException("请先安装红果短剧 App，再使用一键跳转授权"))
-        }
         val encoded = Uri.encode(openUrl)
-        val schemes = listOf("dragon8662://webview?url=$encoded", "dragonread://webview?url=$encoded")
-        for (value in schemes) {
-            for (usePackage in listOf(true, false)) {
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value)).apply {
-                        if (usePackage) setPackage("com.phoenix.read")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    }
-                    context.startActivity(intent)
-                    return Result.success(Unit)
-                } catch (_: Exception) {}
-            }
+        // 与 Flutter 端 native_bridge.dart 保持一致，先尝试两个官方 scheme。
+        for (value in listOf("dragon8662://webview?url=$encoded", "dragonread://webview?url=$encoded")) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(value)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                return Result.success(Unit)
+            } catch (_: Exception) {}
         }
-        return Result.failure(IOException("未能调起红果 App，请检查默认打开方式"))
+        // 官方 App 未安装或没有注册 scheme 时，明确提示，不再打开浏览器。
+        return Result.failure(IOException("未检测到红果短剧，请先安装后再授权"))
     }
 
     /** 通过 Core 统一更新服务检查宿主更新；失败时由调用方回退旧更新源。 */

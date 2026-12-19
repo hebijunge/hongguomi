@@ -81,7 +81,7 @@ internal enum class EpisodeWatchState {
 /** SETTINGS (软件设置), ABOUT (关于软件) and settings sub-pages have no bottom bar and return to their origin. */
 enum class AppTab {
     HOME, CATEGORY, SEARCH, FAVORITES, MINE, HISTORY, ACCOUNT, SETTINGS, THEME_STYLE,
-    PLAYBACK_SETTINGS, ACCOUNT_SETTINGS, STORAGE_SETTINGS, ABOUT, RANK, PLAY_HISTORY, LOCAL_FAVORITES,
+    PLAYBACK_SETTINGS, ACCOUNT_SETTINGS, STORAGE_SETTINGS, CORE_UPDATE, ABOUT, RANK, PLAY_HISTORY, LOCAL_FAVORITES,
     NEW_DRAMA_CALENDAR, DOWNLOADS, DOWNLOAD_SETTINGS, WATCH_STATS, OVERVIEW, FOLLOWING, RESERVATIONS,
 }
 
@@ -475,6 +475,7 @@ class HongguoViewModel internal constructor(application: Application, castTransp
     fun openDownloadSettings() = selectTab(AppTab.DOWNLOAD_SETTINGS)
     fun closeDownloadSettings() = navigate(downloadSettingsOrigin, rememberOrigin = false)
     fun closeAbout() = navigate(aboutOrigin, rememberOrigin = false)
+    fun closeCoreUpdate() = navigate(settingsOrigin, rememberOrigin = false)
     /** TV offers separate device and cloud shelves. */
     fun selectLibrarySource(cloud: Boolean) {
         librarySourceChosen = true
@@ -628,6 +629,7 @@ class HongguoViewModel internal constructor(application: Application, castTransp
             }
         }
         if (rememberOrigin && tab == AppTab.STORAGE_SETTINGS && state.value.tab != AppTab.STORAGE_SETTINGS) storageSettingsOrigin = state.value.tab
+        if (rememberOrigin && tab == AppTab.CORE_UPDATE && state.value.tab != AppTab.CORE_UPDATE) settingsOrigin = state.value.tab
         if (rememberOrigin && tab == AppTab.DOWNLOADS && state.value.tab != AppTab.DOWNLOADS) downloadsOrigin = state.value.tab
         if (rememberOrigin && tab == AppTab.DOWNLOAD_SETTINGS && state.value.tab != AppTab.DOWNLOAD_SETTINGS) downloadSettingsOrigin = state.value.tab
         if (rememberOrigin && tab == AppTab.ABOUT && state.value.tab != AppTab.ABOUT) aboutOrigin = state.value.tab

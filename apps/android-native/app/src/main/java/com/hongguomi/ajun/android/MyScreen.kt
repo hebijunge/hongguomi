@@ -1814,6 +1814,9 @@ internal fun AboutSoftwareScreen(
     val cardShape = RoundedCornerShape(22.dp)
     val navClearance = LocalNavClearance.current
     val update = updateState.update
+    val coreStatus by LvguoCoreStatus.state.collectAsStateWithLifecycle()
+    var coreMessage by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { LvguoCoreStatus.refresh() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1854,6 +1857,41 @@ internal fun AboutSoftwareScreen(
                         color = Muted,
                         fontSize = 12.sp,
                     )
+                }
+            }
+        }
+        Surface(
+            shape = cardShape,
+            color = CardSurface,
+            modifier = Modifier.fillMaxWidth().border(1.dp, Line, cardShape),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Rust Core 更新", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("版本 ${coreStatus.version.ifBlank { "未知" }} · ABI ${coreStatus.abiVersion}", color = Muted, fontSize = 12.sp)
+                Text("渠道 ${coreStatus.channel.ifBlank { "default" }} · ${if (coreStatus.ready) "热更已就绪" else "无待生效热更"}", color = Muted, fontSize = 12.sp)
+                if (coreMessage.isNotBlank()) Text(coreMessage, color = StatusOk, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = {
+                            coreMessage = if (!LvguoCoreHost.isReady) "Core 尚未初始化" else runCatching {
+                                LvguoCoreHost.call("core.update.check", "autoDownload" to true)
+                                LvguoCoreStatus.refresh(); "已检查核心热更"
+                            }.getOrElse { "检查失败：${it.message ?: "未知错误"}" }
+                        },
+                        modifier = Modifier.heightIn(min = 42.dp).testTag("about_core_update_check"),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = OnOrange),
+                    ) { Text("检查核心更新") }
+                    OutlinedButton(
+                        onClick = {
+                            coreMessage = runCatching {
+                                LvguoCoreHost.call("core.update.rollback")
+                                LvguoCoreStatus.refresh(); "已回滚到基线"
+                            }.getOrElse { "回滚失败：${it.message ?: "未知错误"}" }
+                        },
+                        modifier = Modifier.heightIn(min = 42.dp).testTag("about_core_rollback"),
+                        shape = CircleShape,
+                    ) { Text("回滚核心") }
                 }
             }
         }
@@ -2334,4 +2372,67 @@ internal fun AccountAvatarImage(url: String?) {
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+@Composable
+internal fun CoreUpdateScreen(onBack: () -> Unit) {
+    val coreStatus by LvguoCoreStatus.state.collectAsStateWithLifecycle()
+    var message by remember { mutableStateOf("") }
+    val shape = RoundedCornerShape(22.dp)
+    LaunchedEffect(Unit) { LvguoCoreStatus.refresh() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("core_update_screen")
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 32.dp + LocalNavClearance.current),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        PageHeader("核心更新", "返回软件设置", "core_update_back", onBack)
+        Surface(shape = shape, color = CardSurface, modifier = Modifier.fillMaxWidth().border(1.dp, Line, shape)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Rust Core 状态", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("版本：${coreStatus.version.ifBlank { "未知" }}", color = Ink, fontSize = 14.sp)
+                Text("ABI：${coreStatus.abiVersion} · 目标：${coreStatus.target.ifBlank { "未知" }}", color = Muted, fontSize = 12.sp)
+                Text("渠道：${coreStatus.channel.ifBlank { "default" }}", color = Muted, fontSize = 12.sp)
+                Text("热更包：${if (coreStatus.ready) "已就绪，下次启动生效" else "无待生效热更"}", color = Muted, fontSize = 12.sp)
+                if (coreStatus.error.isNotBlank()) {
+                    Text(coreStatus.error, color = StatusWarn, fontSize = 12.sp)
+                }
+                if (message.isNotBlank()) {
+                    Text(message, color = StatusOk, fontSize = 12.sp)
+                }
+            }
+        }
+        Surface(shape = shape, color = CardSurface, modifier = Modifier.fillMaxWidth().border(1.dp, Line, shape)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("更新操作", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = {
+                        message = if (!LvguoCoreHost.isReady) "Core 尚未初始化"
+                        else runCatching {
+                            LvguoCoreHost.call("core.update.check", "autoDownload" to true)
+                            LvguoCoreStatus.refresh()
+                            "已检查并按当前渠道拉取核心热更包"
+                        }.getOrElse { "检查失败：${it.message ?: "未知错误"}" }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("core_update_check"),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = OnOrange),
+                ) { Text("检查核心更新", fontWeight = FontWeight.SemiBold) }
+                OutlinedButton(
+                    onClick = {
+                        message = runCatching {
+                            val data = LvguoCoreHost.call("core.update.rollback")
+                            LvguoCoreStatus.refresh()
+                            "已回滚到内置基线，下次启动生效${data.optString("message", "").let { if (it.isBlank()) "" else "：$it" }}"
+                        }.getOrElse { "回滚失败：${it.message ?: "未知错误"}" }
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("core_update_rollback"),
+                    shape = CircleShape,
+                ) { Text("回滚核心", fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
 }
