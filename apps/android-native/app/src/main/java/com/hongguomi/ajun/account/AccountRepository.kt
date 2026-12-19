@@ -1,5 +1,6 @@
 package com.hongguomi.ajun.account
 
+import org.json.JSONObject
 import android.content.Context
 import com.hongguomi.ajun.account.protocol.AccountCredentials
 import com.hongguomi.ajun.account.protocol.AccountCredentialSource
@@ -429,49 +430,89 @@ class AccountRepository internal constructor(
         }
     }
 
+    /** Core 已确认登录：把 Core 账号槽位的资料同步到原生 UI，不依赖旧 WebLogin cookie。 */
+    private fun applyCoreLogin(g: Long, me: JSONObject): Boolean {
+        val profile = me.optJSONObject("profile") ?: return false
+        val uid = profile.optString("id", "").ifBlank { profile.optString("uid", "") }
+        if (uid.isBlank()) return false
+        val name = profile.optString("name", "").ifBlank { profile.optString("nickname", "") }
+        val avatar = profile.optString("avatar", "").ifBlank { profile.optString("avatarUrl", "") }
+        synchronized(lock) {
+            if (!current(g)) return false
+            disk = disk.copy(profile = CloudProfile(uid, name, avatar))
+            if (!saveLocked(disk)) return false
+            showCacheLocked(AccountState(sessionStatus = AccountSessionStatus.LOGGED_IN,
+                profile = disk.profile, busy = false))
+        }
+        return true
+    }
+
     /** 从红果授权页返回时立即补检一次，避免只依赖定时轮询。 */
     fun pollCoreQrNow() {
-        val (g, login) = synchronized(lock) {
-            if (mutableState.value.coreQrToken.isBlank() || activeLogin == null) null
-            else generation to activeLogin!!
-        } ?: return
+        val token = mutableState.value.coreQrToken
+        if (token.isBlank() || !LvguoCoreHost.isReady) return
+        val g = generation
         loginJob?.cancel()
         loginJob = scope.launch(io) {
             try {
-                if (runInterruptible(io) { login.poll() }) {
-                    val credentials = runInterruptible(io) { login.credentials() }
-                    if (current(g)) finishLogin(g, credentials)
+                val poll = runInterruptible(io) { LvguoCoreHost.call("login.qr.poll", "token" to token) }
+                if (poll.optString("state", "") == "confirmed") {
+                    val me = runInterruptible(io) { LvguoCoreHost.currentAccount() }
+                    if (me != null && applyCoreLogin(g, me)) refreshLists(g, AccountCredentials(""))
                 }
             } catch (_: Exception) {}
         }
     }
 
+    /** 扫码登录：与 Flutter 手机端一致，二维码、open 链接和状态轮询全部来自 Core。 */
     fun startCoreQrLogin() {
-        val (g, login) = beginLogin() ?: return
+        if (!LvguoCoreHost.isReady) {
+            state { it.copy(message = "Core 尚未初始化，无法扫码登录") }
+            return
+        }
+        val g = synchronized(lock) { generation++ }
+        synchronized(lock) {
+            resetRequestsLocked()
+            mutableState.value = mutableState.value.copy(busy = true, message = null, loginDiagnostic = null)
+        }
         loginJob = scope.launch(io) {
             try {
-                val qr = runInterruptible(io) { login.qr() }
+                val start = runInterruptible(io) { LvguoCoreHost.call("login.qr.start") }
                 if (!current(g)) return@launch
-                val open = "https://reading.snssdk.com/reading_offline/novelread/page/scan-code.html" +
-                    "?custom_brightness=1&hide_nav_bar=1&hide_status_bar=1&need_custom_brightness=1" +
-                    "&next_url=https%3A%2F%2Freading.snssdk.com%2Freading_offline%2Fnovelread%2Fpage%2Fscan-code.html" +
-                    "&qr_source_aid=513755&token=${login.qrToken}&version_code=5.8.3"
-                val expires = now() + qr.expiresIn.coerceIn(0, 600) * 1000L
-                state { it.copy(busy = false, qrBytes = qr.image, qrExpiresAt = expires,
-                    qrRemainingSeconds = qr.expiresIn.coerceAtLeast(0),
-                    coreQrToken = login.qrToken, coreQrOpenUrl = open, coreQrStatus = "waiting") }
+                val token = start.optString("token", "")
+                val qrData = start.optString("qr", "")
+                val open = start.optString("open", "")
+                val bytes = if (qrData.startsWith("data:")) qrData.substringAfter("base64,") else qrData
+                val image = try { android.util.Base64.decode(bytes, android.util.Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
+                if (token.isBlank() || image.isEmpty() || open.isBlank()) {
+                    throw IllegalStateException("Core 二维码数据不完整")
+                }
+                val expires = start.optLong("expiresAt", now() + 120_000)
+                val seconds = ((expires - now() + 999) / 1000).coerceAtLeast(0).toInt()
+                    .takeIf { it in 1..600 } ?: 120
+                state { it.copy(busy = false, qrBytes = image, qrExpiresAt = expires,
+                    qrRemainingSeconds = seconds,
+                    coreQrToken = token, coreQrOpenUrl = open, coreQrStatus = "waiting") }
                 while (isActive && current(g) && now() < expires) {
-                    delay(2_000)
+                    delay(1_800)
                     if (!current(g) || now() >= expires) break
                     state { it.copy(qrRemainingSeconds = ((expires - now() + 999) / 1000).coerceAtLeast(0).toInt()) }
-                    if (runInterruptible(io) { login.poll() }) {
-                        val credentials = runInterruptible(io) { login.credentials() }
-                        finishLogin(g, credentials)
-                        return@launch
+                    val poll = runInterruptible(io) { LvguoCoreHost.call("login.qr.poll", "token" to token) }
+                    when (poll.optString("state", "waiting")) {
+                        "scanned" -> state { it.copy(coreQrStatus = "scanned") }
+                        "confirmed" -> {
+                            val me = runInterruptible(io) { LvguoCoreHost.currentAccount() }
+                            if (me != null && applyCoreLogin(g, me)) {
+                                refreshLists(g, AccountCredentials(""))
+                                return@launch
+                            }
+                            state { it.copy(message = "Core 已确认登录，但账号资料读取失败，请重试") }
+                            return@launch
+                        }
+                        "expired", "canceled" -> break
                     }
-                    state { it.copy(coreQrStatus = "scanned") }
                 }
-                if (current(g)) state { it.copy(qrBytes = null, qrRemainingSeconds = 0, coreQrStatus = "expired") }
+                if (current(g)) state { it.copy(qrRemainingSeconds = 0, coreQrStatus = "expired") }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (error: Exception) { handleLoginFailure(g, error, "扫码登录未完成，请重新获取二维码后再试") }
         }
