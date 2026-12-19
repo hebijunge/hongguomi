@@ -439,11 +439,65 @@
     })();
 
     (function () {
+      var DEFAULT_PROXIES = [
+        'cfgh.ikgy.top', 'gh.jjj.gv.uy', 'proxy.baguoyuyan.com', 'gh.linkseek.net.cn',
+        'gh-proxy.org', 'ghproxy.xzhouqd.com', 'github.lsdfxdk.nyc.mn', 'github.880824.xyz',
+        'down.mxw.xx.kg', 'git.951959483.xyz'
+      ];
       function fmtSize(bytes) {
         return (bytes / 1048576).toFixed(1) + 'MB';
       }
       function setAll(selector, text) {
         document.querySelectorAll(selector).forEach(function (el) { el.textContent = text; });
+      }
+      function assetUrl(asset, host) {
+        var direct = asset.directUrl || '';
+        if (!direct && asset.url) {
+          var m = asset.url.match(/^https?:\/\/[^/]+\/(https:\/\/.+)$/);
+          direct = m ? m[1] : asset.url;
+          if (!host) return asset.url;
+        }
+        if (!host) return asset.url || direct;
+        if (/^https?:\/\//.test(direct)) return 'https://' + host + '/' + direct;
+        return asset.url || direct;
+      }
+      function applyHost(host, data, byKey) {
+        document.querySelectorAll('[data-asset]').forEach(function (el) {
+          var asset = byKey[el.getAttribute('data-asset')];
+          if (!asset) return;
+          var url = assetUrl(asset, host);
+          if (url) el.href = url;
+        });
+        if (data.directHtmlUrl || data.htmlUrl) {
+          var link = assetUrl({ directUrl: data.directHtmlUrl, url: data.htmlUrl }, host);
+          document.querySelectorAll('[data-release-link]').forEach(function (el) { el.href = link; });
+        }
+      }
+      function probeHost(host, probeDirect) {
+        return new Promise(function (resolve, reject) {
+          var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          var timer = setTimeout(function () { if (ctrl) ctrl.abort(); reject(); }, 3500);
+          var opts = { method: 'HEAD', mode: 'no-cors', cache: 'no-store' };
+          if (ctrl) opts.signal = ctrl.signal;
+          fetch('https://' + host + '/' + probeDirect, opts).then(function () {
+            clearTimeout(timer);
+            resolve();
+          }).catch(function () {
+            clearTimeout(timer);
+            reject();
+          });
+        });
+      }
+      function pickHost(hosts, probeDirect, onFound) {
+        if (!hosts.length || !probeDirect || typeof fetch !== 'function') return;
+        var i = 0;
+        (function next() {
+          if (i >= hosts.length) return;
+          var host = hosts[i++];
+          probeHost(host, probeDirect).then(function () {
+            onFound(host);
+          }).catch(next);
+        })();
       }
       function applyRelease(data) {
         if (!data || !data.version) return;
@@ -453,18 +507,29 @@
         setAll('[data-download-title]', '下载红果迷 ' + data.version);
         if (data.releaseDate) setAll('[data-release-date]', data.releaseDate + ' 发布');
         if (data.assetCount) setAll('[data-asset-count]', String(data.assetCount));
-        document.querySelectorAll('[data-release-link]').forEach(function (el) {
-          if (data.htmlUrl) el.href = data.htmlUrl;
-        });
         var byKey = {};
         (data.assets || []).forEach(function (asset) { byKey[asset.key] = asset; });
         document.querySelectorAll('[data-asset]').forEach(function (el) {
           var asset = byKey[el.getAttribute('data-asset')];
           if (!asset) return;
-          if (asset.url) el.href = asset.url;
           var sizeEl = el.querySelector('small');
           if (sizeEl && asset.size) sizeEl.textContent = fmtSize(asset.size);
         });
+        var hosts = Array.isArray(data.proxyHosts) && data.proxyHosts.length ? data.proxyHosts.slice() : DEFAULT_PROXIES.slice();
+        if (data.proxyHost) {
+          hosts = [data.proxyHost].concat(hosts.filter(function (h) { return h !== data.proxyHost; }));
+        }
+        var initialHost = hosts[0] || '';
+        applyHost(initialHost, data, byKey);
+        var probeAsset = null;
+        for (var k in byKey) {
+          if (byKey[k].directUrl) { probeAsset = byKey[k]; break; }
+        }
+        if (probeAsset && hosts.length > 1) {
+          pickHost(hosts, probeAsset.directUrl, function (host) {
+            if (host !== initialHost) applyHost(host, data, byKey);
+          });
+        }
       }
       fetch('release.json', { cache: 'no-store' })
         .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })

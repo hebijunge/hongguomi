@@ -830,6 +830,8 @@ jobs:
           body_path: release-notes.md
           files: release-assets/*
           overwrite_files: true
+      - uses: actions/checkout@v7
+        if: needs.test.outputs.kind == 'ui'
       - name: 同步官网 Release 数据
         if: needs.test.outputs.kind == 'ui'
         env:

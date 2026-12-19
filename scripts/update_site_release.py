@@ -15,6 +15,19 @@ API = "https://api.github.com"
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "release.json"
 
+DEFAULT_PROXY_HOSTS = [
+    "cfgh.ikgy.top",
+    "gh.jjj.gv.uy",
+    "proxy.baguoyuyan.com",
+    "gh.linkseek.net.cn",
+    "gh-proxy.org",
+    "ghproxy.xzhouqd.com",
+    "github.lsdfxdk.nyc.mn",
+    "github.880824.xyz",
+    "down.mxw.xx.kg",
+    "git.951959483.xyz",
+]
+
 ASSET_KEYS = [
     ("mobile-arm64", r"^HongguomiMobile-.+-arm64-v8a\.apk$"),
     ("mobile-armv7", r"^HongguomiMobile-.+-armeabi-v7a\.apk$"),
@@ -60,9 +73,21 @@ def proxy_url(host, url):
     return f"https://{host}/{url}"
 
 
+def resolve_proxy_hosts():
+    override = os.environ.get("GH_PROXY_HOST", "").strip()
+    if override.lower() in ("direct", "none", "0", "off"):
+        return []
+    listed = os.environ.get("GH_PROXY_HOSTS", "").strip()
+    hosts = [h.strip() for h in listed.split(",") if h.strip()] if listed else list(DEFAULT_PROXY_HOSTS)
+    if override and override not in hosts:
+        hosts.insert(0, override)
+    return hosts
+
+
 def build_payload(repo, tag, token, ctx):
     rel = json.loads(api_call("GET", f"/repos/{repo}/releases/tags/{tag}", token, ctx).decode("utf-8"))
-    proxy_host = os.environ.get("GH_PROXY_HOST", "cfgh.ikgy.top").strip()
+    proxy_hosts = resolve_proxy_hosts()
+    proxy_host = proxy_hosts[0] if proxy_hosts else ""
     tag_name = rel.get("tag_name") or tag
     version = tag_name[1:] if tag_name.startswith("v") else tag_name
 
@@ -105,7 +130,8 @@ def build_payload(repo, tag, token, ctx):
         "publishedAt": published_at,
         "htmlUrl": proxy_url(proxy_host, direct_html),
         "directHtmlUrl": direct_html,
-        "proxyHost": "" if proxy_host.lower() in ("direct", "none", "0") else proxy_host,
+        "proxyHost": proxy_host,
+        "proxyHosts": proxy_hosts,
         "assetCount": len(rel_assets),
         "assets": assets,
     }
