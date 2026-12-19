@@ -470,10 +470,12 @@ class AccountRepository internal constructor(
             state { it.copy(message = "Core 尚未初始化，无法扫码登录") }
             return
         }
-        val g = synchronized(lock) { generation++ }
-        synchronized(lock) {
+        val g = synchronized(lock) {
+            generation++
             resetRequestsLocked()
+            val next = generation
             mutableState.value = mutableState.value.copy(busy = true, message = null, loginDiagnostic = null)
+            next
         }
         loginJob = scope.launch(io) {
             try {
