@@ -613,19 +613,27 @@ jobs:
             flutter build apk --release --target-platform "$TP"
             cp build/app/outputs/flutter-apk/app-release.apk "../../out/flutter/Hongguomi-${VER}-${abi}.apk"
           done
-      - name: 构建 Kotlin/Compose 原生 Android 包
+      - name: 构建 Kotlin/Compose 原生 Android 包（按 ABI 拆分）
         working-directory: apps/android-native
         env:
           VER: ${{ needs.test.outputs.version }}
           CODE: ${{ needs.test.outputs.version_code }}
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:assembleRelease -PappVersionCode="$CODE" -PappVersionName="$VER" --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "../../out/flutter/HongguomiNative-${VER}-arm64-v8a.apk"
+          for abi in arm64 armv7; do
+            if [[ "$abi" == "arm64" ]]; then out=arm64-v8a; else out=armeabi-v7a; fi
+            ./gradlew :app:assembleRelease -PnativeAbi="$abi" -PappVersionCode="$CODE" -PappVersionName="$VER" --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "../../out/flutter/HongguomiNative-${VER}-${out}.apk"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: native-android-arm64
           path: out/flutter/HongguomiNative-${{ needs.test.outputs.version }}-arm64-v8a.apk
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-android-armv7
+          path: out/flutter/HongguomiNative-${{ needs.test.outputs.version }}-armeabi-v7a.apk
           archive: false
       - uses: actions/upload-artifact@v7
         with:
@@ -716,6 +724,7 @@ jobs:
             test -f "release-assets/Hongguomi-${VER}-arm64-v8a.apk"
             test -f "release-assets/Hongguomi-${VER}-armeabi-v7a.apk"
             test -f "release-assets/HongguomiNative-${VER}-arm64-v8a.apk"
+            test -f "release-assets/HongguomiNative-${VER}-armeabi-v7a.apk"
             test -f "release-assets/HongguomiPC-${VER}-win.zip"
             test -f "release-assets/HongguomiPC-${VER}-macOS.zip"
             test -f "release-assets/hongguomi-web-${VER}-macos.tar.gz"
@@ -739,7 +748,7 @@ jobs:
 
           - **Android TV / 智慧屏（64 / 32 位全架构）**：\`HongguomiTV-${VER}.apk\`
           - **Android 手机 / 平板 / 车机（Flutter）**：\`Hongguomi-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（通用包，同包名，按 ABI 拆分）
-          - **Android 原生版（Kotlin/Compose + Core）**：\`HongguomiNative-${VER}-arm64-v8a.apk\`（实验版，同包名）
+          - **Android 原生版（Kotlin/Compose + Core）**：\`HongguomiNative-${VER}-arm64-v8a.apk\` / \`-armeabi-v7a.apk\`（实验版，同包名，按 ABI 拆分）
           - **Windows（64 / 32 位通用）**：\`HongguomiPC-${VER}-win.zip\`（含安装向导） / \`hongguomi-web-${VER}-windows-*.zip\`
           - **macOS（Apple Silicon + Intel 通用）**：\`HongguomiPC-${VER}-macOS.zip\` / \`hongguomi-web-${VER}-macos.tar.gz\`
           - **Linux（x86_64 / x86 / arm64 / armv7）**：\`HongguomiPC-${VER}-linux-*.tar.gz\` / \`hongguomi-web-${VER}-linux-*.tar.gz\`

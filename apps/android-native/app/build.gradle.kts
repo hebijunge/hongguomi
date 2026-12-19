@@ -4,10 +4,18 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val nativeAbi = (project.findProperty("nativeAbi") as? String)?.trim().orEmpty()
+val selectedAbis = when (nativeAbi) {
+    "arm64" -> listOf("arm64-v8a")
+    "armv7" -> listOf("armeabi-v7a")
+    else -> listOf("arm64-v8a", "armeabi-v7a")
+}
+
 android {
     namespace = "com.hongguomi.ajun"
     compileSdk = 36
     defaultConfig {
+        ndk { abiFilters.addAll(selectedAbis) }
         applicationId = "com.hongguomi.ajun"
         minSdk = 26
         targetSdk = 36
@@ -19,12 +27,10 @@ android {
     }
     buildTypes {
         release {
-            // Only the opt-in distribution build uses the historical installation certificate.
-            val distribution = providers.gradleProperty("useDistributionSigning").orNull == "true"
-            if (distribution) signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
-            isMinifyEnabled = !distribution
-            isShrinkResources = !distribution
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -38,7 +44,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        jniLibs.excludes += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            .filterNot { it in selectedAbis }.map { "lib/$it/**" }
+    }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 
