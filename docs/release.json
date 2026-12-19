@@ -1,0 +1,85 @@
+{
+  "schema": 1,
+  "tag": "v4.0.0",
+  "version": "4.0.0",
+  "coreVersion": "1.6.0",
+  "name": "红果迷 4.0.0（Core 1.6.0）",
+  "releaseDate": "2026-12-19",
+  "publishedAt": "2026-12-19T00:01:06Z",
+  "htmlUrl": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/tag/v4.0.0",
+  "directHtmlUrl": "https://github.com/hebijunge/hongguomi/releases/tag/v4.0.0",
+  "proxyHost": "cfgh.ikgy.top",
+  "assetCount": 18,
+  "assets": [
+    {
+      "key": "mobile-arm64",
+      "name": "HongguomiMobile-4.0.0-arm64-v8a.apk",
+      "size": 13087390,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-arm64-v8a.apk",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-arm64-v8a.apk"
+    },
+    {
+      "key": "mobile-armv7",
+      "name": "HongguomiMobile-4.0.0-armeabi-v7a.apk",
+      "size": 12036124,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-armeabi-v7a.apk",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiMobile-4.0.0-armeabi-v7a.apk"
+    },
+    {
+      "key": "car-arm64",
+      "name": "HongguomiCar-4.0.0-arm64-v8a.apk",
+      "size": 13087370,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-arm64-v8a.apk",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-arm64-v8a.apk"
+    },
+    {
+      "key": "car-armv7",
+      "name": "HongguomiCar-4.0.0-armeabi-v7a.apk",
+      "size": 12036132,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-armeabi-v7a.apk",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiCar-4.0.0-armeabi-v7a.apk"
+    },
+    {
+      "key": "tv",
+      "name": "HongguomiTV-4.0.0.zip",
+      "size": 8832503,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiTV-4.0.0.zip",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiTV-4.0.0.zip"
+    },
+    {
+      "key": "pc-win",
+      "name": "HongguomiPC-4.0.0-win.zip",
+      "size": 5211656,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-win.zip",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-win.zip"
+    },
+    {
+      "key": "pc-macos",
+      "name": "HongguomiPC-4.0.0-macOS.zip",
+      "size": 7151150,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-macOS.zip",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-macOS.zip"
+    },
+    {
+      "key": "pc-linux-amd64",
+      "name": "HongguomiPC-4.0.0-linux-amd64.tar.gz",
+      "size": 2695447,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-linux-amd64.tar.gz",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/HongguomiPC-4.0.0-linux-amd64.tar.gz"
+    },
+    {
+      "key": "web-win-x64",
+      "name": "hongguomi-web-4.0.0-windows-x64.zip",
+      "size": 2784892,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-windows-x64.zip",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-windows-x64.zip"
+    },
+    {
+      "key": "web-linux-amd64",
+      "name": "hongguomi-web-4.0.0-linux-amd64.tar.gz",
+      "size": 3250130,
+      "url": "https://cfgh.ikgy.top/https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-linux-amd64.tar.gz",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/v4.0.0/hongguomi-web-4.0.0-linux-amd64.tar.gz"
+    }
+  ]
+}
