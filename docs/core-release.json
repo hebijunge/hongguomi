@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "abiVersion": 1,
+  "version": "1.6.0",
+  "tag": "core-v1.6.0",
+  "notes": "账号看剧偏好读写、推荐流偏好透传与无限流刷剧支持；Android 双 ABI 单文件热更。",
+  "publishedAt": "2026-12-24T06:00:00Z",
+  "update": true,
+  "proxyHost": "gh.gpt6666.org",
+  "proxyHosts": [
+    "gh.gpt6666.org",
+    "github.chenc.dev",
+    "github.cnxiaobai.com",
+    "ghproxy.mirror.skybyte.me",
+    "sina.dev"
+  ],
+  "htmlUrl": "https://gh.gpt6666.org/https://github.com/hebijunge/hongguomi/releases/tag/core-v1.6.0",
+  "artifacts": {
+    "android-arm64-v8a": {
+      "filename": "liblvguo_core.so",
+      "url": "https://gh.gpt6666.org/https://github.com/hebijunge/hongguomi/releases/download/core-v1.6.0/lvguo-core-android-arm64-v8a.so",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/core-v1.6.0/lvguo-core-android-arm64-v8a.so",
+      "sha256": "a68a776436654ca193ddaeb61771d6771cb83a733f2bd0e564f5cfbae8b893fd",
+      "size": 5562496
+    },
+    "android-armeabi-v7a": {
+      "filename": "liblvguo_core.so",
+      "url": "https://gh.gpt6666.org/https://github.com/hebijunge/hongguomi/releases/download/core-v1.6.0/lvguo-core-android-armeabi-v7a.so",
+      "directUrl": "https://github.com/hebijunge/hongguomi/releases/download/core-v1.6.0/lvguo-core-android-armeabi-v7a.so",
+      "sha256": "dc9f29e6e8e28fda50c974972895b78010becd1ff09f3fa6ce0c277b980d8046",
+      "size": 3565880
+    }
+  }
+}
